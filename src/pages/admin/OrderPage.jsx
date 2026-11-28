@@ -76,8 +76,8 @@ export default function OrderPage() {
             if (o.orderType === 'customer_chat' || o.orderType === 'inquiry') return false;
             // Abaikan pesanan yang dibatalkan atau masih draft menunggu pembayaran
             if (o.status === 'cancelled' || o.status === 'waiting_payment') return false;
-            // Untuk metode QRIS, hanya tampilkan yang sudah lunas (paid)
-            if (o.paymentMethod === 'qris' && o.paymentStatus !== 'paid') return false;
+            // Sistem Full QRIS: Hanya pesanan yang sudah lunas (paid) yang masuk ke kasir & dapur
+            if (o.paymentStatus !== 'paid') return false;
             return true;
         });
     }, [orders]);

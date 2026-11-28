@@ -56,7 +56,7 @@ export default function ReportPage() {
                    o.status !== 'inquiry' &&
                    o.status !== 'cancelled' &&
                    o.status !== 'waiting_payment' &&
-                   !(o.paymentMethod === 'qris' && o.paymentStatus !== 'paid')
+                   o.paymentStatus === 'paid'
         );
     }, [orders]);
 
