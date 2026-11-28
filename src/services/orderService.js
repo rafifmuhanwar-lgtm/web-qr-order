@@ -218,6 +218,20 @@ export const subscribeToOrderStatus = (orderId, callback, onError) => {
     };
 };
 
+export const deleteOrder = async (orderId, storeId) => {
+    const { error } = await supabase
+        .from(COLLECTION)
+        .delete()
+        .eq('id', orderId);
+    if (error) throw error;
+
+    broadcastOrderChange({
+        orderId,
+        storeId,
+        type: 'order_deleted',
+    });
+};
+
 export const updateOrderStatus = async (orderId, status) => {
     const { error } = await supabase
         .from(COLLECTION)

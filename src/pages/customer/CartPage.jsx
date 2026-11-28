@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../../config/supabase';
-import { createOrder } from '../../services/orderService';
+import { createOrder, deleteOrder } from '../../services/orderService';
 import { getStore } from '../../services/storeService';
 import { parseStoreConfig, calculateDistanceKm, calculateShippingFee } from '../../utils/deliveryUtils';
 import { validateCustomerName } from '../../utils/nameValidator';
@@ -381,7 +381,7 @@ export default function CartPage() {
         }
     };
 
-    // Close or Cancel Order
+    // Close or Cancel Order (Delete draft so database & dashboard stay completely clean)
     const handleCancelOrder = async () => {
         if (paymentSuccess) return;
         const targetId = activeOrderId;
@@ -390,9 +390,15 @@ export default function CartPage() {
         setPendingOrderPayload(null);
         if (targetId) {
             try {
-                await supabase.from('orders').update({ status: 'cancelled' }).eq('id', targetId);
-            } catch {
-                // ignore
+                // Hard delete draft QRIS order dari Supabase agar tidak menjadi sampah/cancelled
+                await deleteOrder(targetId, storeId);
+            } catch (delErr) {
+                console.warn('Could not hard delete order, fallback to cancel status:', delErr);
+                try {
+                    await supabase.from('orders').update({ status: 'cancelled' }).eq('id', targetId);
+                } catch {
+                    // ignore
+                }
             }
         }
     };

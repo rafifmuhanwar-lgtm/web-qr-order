@@ -48,10 +48,15 @@ export default function ReportPage() {
 
     const today = useMemo(() => new Date(), []);
 
-    // Filter strictly for food orders (exclude customer inquiry & standalone chat threads)
+    // Filter strictly for food orders (exclude customer inquiry, chat threads, and cancelled/unpaid drafts)
     const foodOrders = useMemo(() => {
         return orders.filter(
-            (o) => o.orderType !== 'customer_chat' && o.orderType !== 'inquiry' && o.status !== 'inquiry'
+            (o) => o.orderType !== 'customer_chat' && 
+                   o.orderType !== 'inquiry' && 
+                   o.status !== 'inquiry' &&
+                   o.status !== 'cancelled' &&
+                   o.status !== 'waiting_payment' &&
+                   !(o.paymentMethod === 'qris' && o.paymentStatus !== 'paid')
         );
     }, [orders]);
 
