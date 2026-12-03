@@ -9,6 +9,7 @@ import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import Spinner from '../../components/ui/Spinner';
 import MapPicker from '../../components/ui/MapPicker';
+import ImageEditorModal from '../../components/ui/ImageEditorModal';
 import toast from 'react-hot-toast';
 
 export default function SettingsPage() {
@@ -24,6 +25,7 @@ export default function SettingsPage() {
     const [storeLat, setStoreLat] = useState(-6.2088);
     const [storeLng, setStoreLng] = useState(106.8456);
     const [freeDistanceKm, setFreeDistanceKm] = useState('5');
+    const [editorState, setEditorState] = useState(null);
     const [feePerKm, setFeePerKm] = useState('2500');
     const [maxDistanceKm, setMaxDistanceKm] = useState('15');
     const [whatsapp, setWhatsapp] = useState('');
@@ -80,12 +82,10 @@ export default function SettingsPage() {
         if (storeId) fetchStore();
     }, [storeId]);
 
-    const handleUploadLogo = async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
+    const processAndUploadLogo = async (fileToUpload) => {
         setUploadingLogo(true);
         try {
-            const url = await uploadMenuImage(file);
+            const url = await uploadMenuImage(fileToUpload);
             setLogoUrl(url);
             toast.success('Logo berhasil diupload');
         } catch {
@@ -95,18 +95,56 @@ export default function SettingsPage() {
         }
     };
 
-    const handleUploadBanner = async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
+    const processAndUploadBanner = async (fileToUpload) => {
         setUploadingBanner(true);
         try {
-            const url = await uploadMenuImage(file);
+            const url = await uploadMenuImage(fileToUpload);
             setBannerUrl(url);
             toast.success('Banner toko berhasil diupload');
         } catch {
             toast.error('Gagal upload banner toko');
         } finally {
             setUploadingBanner(false);
+        }
+    };
+
+    const handleUploadLogo = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        if (file.size > 10 * 1024 * 1024) {
+            toast.error('Ukuran file maks 10MB');
+            return;
+        }
+        if (file.type === 'image/svg+xml' || file.type === 'image/gif') {
+            await processAndUploadLogo(file);
+            return;
+        }
+        setEditorState({ type: 'logo', file });
+    };
+
+    const handleUploadBanner = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        if (file.size > 10 * 1024 * 1024) {
+            toast.error('Ukuran file maks 10MB');
+            return;
+        }
+        if (file.type === 'image/svg+xml' || file.type === 'image/gif') {
+            await processAndUploadBanner(file);
+            return;
+        }
+        setEditorState({ type: 'banner', file });
+    };
+
+    const handleConfirmEditedMedia = async (editedFile) => {
+        const currentType = editorState?.type;
+        setEditorState(null);
+        if (currentType === 'logo') {
+            await processAndUploadLogo(editedFile);
+        } else if (currentType === 'banner') {
+            await processAndUploadBanner(editedFile);
         }
     };
 
@@ -251,11 +289,11 @@ export default function SettingsPage() {
                     <label className="block text-sm font-medium text-slate-700 mb-2">Banner Header Toko (Cover)</label>
                     {bannerUrl ? (
                         <div className="space-y-2">
-                            <div className="relative w-full h-36 rounded-xl overflow-hidden border border-border shadow-sm">
+                            <div className="relative w-full max-h-52 rounded-xl overflow-hidden border border-border shadow-sm bg-slate-100">
                                 <img
                                     src={bannerUrl}
                                     alt="Banner Toko"
-                                    className="w-full h-full object-cover"
+                                    className="w-full h-auto max-h-52 object-contain block mx-auto"
                                 />
                             </div>
                             <div className="flex items-center justify-between">
@@ -674,6 +712,16 @@ export default function SettingsPage() {
             <Button onClick={handleSave} loading={saving} className="w-full">
                 <Save className="w-4 h-4" /> Simpan Pengaturan
             </Button>
+
+            <ImageEditorModal
+                isOpen={!!editorState}
+                file={editorState?.file || null}
+                onClose={() => setEditorState(null)}
+                onConfirm={handleConfirmEditedMedia}
+                title={editorState?.type === 'logo' ? 'Edit Logo Warung' : 'Edit Banner Warung'}
+                defaultAspect={editorState?.type === 'logo' ? '1:1' : '16:9'}
+                aspectOptions={editorState?.type === 'logo' ? ['1:1', 'free', '4:3'] : ['16:9', '3:1', '4:3', 'free']}
+            />
         </div>
     );
 }

@@ -1,5 +1,6 @@
 import { getStore, updateStore } from './storeService';
 import { broadcastOrderChange } from './orderService';
+import { fetchPlatformSettings, getCachedPlatformSettings } from './platformService';
 
 export const POPULAR_BANKS = [
     { code: 'BCA', name: 'Bank Central Asia (BCA)', type: 'bank' },
@@ -97,9 +98,12 @@ export async function saveStoreBankAccount(storeId, bankAccount) {
 export async function submitWithdrawalRequest(storeId, { amount, bankAccount, notes }, orders = []) {
     if (!storeId) throw new Error('ID Toko tidak valid');
 
+    const platformCfg = await fetchPlatformSettings().catch(() => getCachedPlatformSettings());
+    const minWithdrawal = Math.max(0, Number(platformCfg?.minWithdrawalAmount ?? MIN_WITHDRAWAL_AMOUNT));
+
     const numAmount = parseInt(amount, 10);
-    if (isNaN(numAmount) || numAmount < MIN_WITHDRAWAL_AMOUNT) {
-        throw new Error(`Minimal penarikan adalah Rp ${MIN_WITHDRAWAL_AMOUNT.toLocaleString('id-ID')}`);
+    if (isNaN(numAmount) || numAmount < minWithdrawal) {
+        throw new Error(`Minimal penarikan adalah Rp ${minWithdrawal.toLocaleString('id-ID')}`);
     }
 
     const store = await getStore(storeId);

@@ -69,7 +69,11 @@ export default function MenuPage() {
                     setWelcomeMessage(storeData.welcomeMessage || '');
                     setMenuLayout(storeData.menuLayout || 'banner');
                     setCategoryBanners(storeData.categoryBanners || {});
-                    if (storeData.subscriptionStatus === 'expired' || storeData.subscriptionStatus === 'suspended') {
+                    if (
+                        storeData.subscriptionStatus === 'expired' ||
+                        storeData.subscriptionStatus === 'suspended' ||
+                        storeData.approvalStatus === 'pending_approval'
+                    ) {
                         setStoreLocked(true);
                     }
                     if (storeData.themeColor) {
@@ -246,30 +250,34 @@ export default function MenuPage() {
         <>
             <div className="animate-fade-in pb-20">
                 {/* 1. Header Banner / Cover Area */}
-                <div className="relative w-full h-44 sm:h-52 bg-slate-100 overflow-hidden">
-                    {bannerUrl ? (
+                {bannerUrl ? (
+                    <div className="relative w-full bg-slate-100 overflow-hidden">
                         <img
                             src={bannerUrl}
                             alt={storeName}
-                            className="w-full h-full object-cover"
+                            className="w-full h-auto max-h-72 object-contain block mx-auto"
                         />
-                    ) : logoUrl ? (
-                        <div className="w-full h-full bg-slate-100/80 flex items-center justify-center p-6">
-                            <img
-                                src={logoUrl}
-                                alt={storeName}
-                                className="w-20 h-20 rounded-2xl object-cover shadow-xs border border-slate-200 bg-white"
-                            />
-                        </div>
-                    ) : (
-                        <div className="w-full h-full bg-slate-100 flex items-center justify-center text-slate-300">
-                            <Store className="w-16 h-16 stroke-1 text-slate-400/50" />
-                        </div>
-                    )}
-                </div>
+                    </div>
+                ) : (
+                    <div className="relative w-full h-44 sm:h-52 bg-slate-100 overflow-hidden">
+                        {logoUrl ? (
+                            <div className="w-full h-full bg-slate-100/80 flex items-center justify-center p-6">
+                                <img
+                                    src={logoUrl}
+                                    alt={storeName}
+                                    className="w-20 h-20 rounded-2xl object-cover shadow-xs border border-slate-200 bg-white"
+                                />
+                            </div>
+                        ) : (
+                            <div className="w-full h-full bg-slate-100 flex items-center justify-center text-slate-300">
+                                <Store className="w-16 h-16 stroke-1 text-slate-400/50" />
+                            </div>
+                        )}
+                    </div>
+                )}
 
                 {/* 2. Floating Cards Container */}
-                <div className="px-4 -mt-6 space-y-3 relative z-10">
+                <div className={`px-4 space-y-3 relative z-10 ${bannerUrl ? 'mt-3' : '-mt-6'}`}>
                     {/* Kartu Profil Toko (Klik untuk melihat Outlet Info) */}
                     <div
                         onClick={() => setInfoModalOpen(true)}

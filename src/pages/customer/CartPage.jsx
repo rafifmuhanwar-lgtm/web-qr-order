@@ -6,6 +6,7 @@ import { getStore } from '../../services/storeService';
 import { parseStoreConfig, calculateDistanceKm, calculateShippingFee } from '../../utils/deliveryUtils';
 import { validateCustomerName } from '../../utils/nameValidator';
 import { getPayhookConfig } from '../../services/payhookService';
+import { subscribeToPlatformSettings, DEFAULT_PLATFORM_SETTINGS } from '../../services/platformService';
 import { generateDynamicQris, generateUniqueAmount, MASTER_QRIS_STATIC } from '../../utils/qrisUtils';
 import { playNotificationSound } from '../../utils/soundUtils';
 import { QRCodeSVG } from 'qrcode.react';
@@ -70,6 +71,11 @@ export default function CartPage() {
     const [courierTip, setCourierTip] = useState(0);
     const [customTipActive, setCustomTipActive] = useState(false);
     const [customTipInput, setCustomTipInput] = useState('');
+    const [platformSettings, setPlatformSettings] = useState(DEFAULT_PLATFORM_SETTINGS);
+
+    useEffect(() => {
+        return subscribeToPlatformSettings(setPlatformSettings);
+    }, []);
 
     useEffect(() => {
         if (storeId) {
@@ -112,11 +118,13 @@ export default function CartPage() {
         return calculateShippingFee(distanceKm, storeConfig);
     }, [orderType, customerCoords, distanceKm, storeConfig]);
 
+    const platformFee = Math.max(0, Number(platformSettings?.platformFeePerOrder) || 0);
+
     const finalTotal = useMemo(() => {
         const shipping = orderType === 'delivery' ? (shippingCalculation.fee || 0) : 0;
         const tip = orderType === 'delivery' ? (Number(courierTip) || 0) : 0;
-        return cartTotal + shipping + tip;
-    }, [cartTotal, orderType, shippingCalculation.fee, courierTip]);
+        return cartTotal + shipping + tip + platformFee;
+    }, [cartTotal, orderType, shippingCalculation.fee, courierTip, platformFee]);
 
     const formatPrice = (price) => {
         return new Intl.NumberFormat('id-ID', {
@@ -788,6 +796,12 @@ export default function CartPage() {
                             <div className="flex justify-between text-slate-500 items-center">
                                 <span>Tip Kurir</span>
                                 <span className="text-primary font-semibold">{formatPrice(courierTip)}</span>
+                            </div>
+                        )}
+                        {platformFee > 0 && (
+                            <div className="flex justify-between text-slate-500 items-center">
+                                <span>Biaya Layanan Platform</span>
+                                <span className="text-slate-700 font-semibold">{formatPrice(platformFee)}</span>
                             </div>
                         )}
                         <div className="border-t border-border pt-2 flex justify-between font-bold text-sm text-secondary">

@@ -67,6 +67,7 @@ export const getStore = async (storeId) => {
             days: 'Setiap Hari',
         },
         categoryBanners: extra.categoryBanners || {},
+        approvalStatus: extra.approvalStatus || 'approved',
         bankAccount: extra.bankAccount || null,
         withdrawals: Array.isArray(extra.withdrawals) ? extra.withdrawals : [],
         deliverySettings: extra,

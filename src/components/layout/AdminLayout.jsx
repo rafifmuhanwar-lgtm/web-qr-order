@@ -25,6 +25,8 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { getSubscriptionDetails } from '../../services/subscriptionService';
+import { subscribeToPlatformSettings, DEFAULT_PLATFORM_SETTINGS } from '../../services/platformService';
+import { PlatformAnnouncementOverlay } from '../ui/PlatformBroadcastOverlay';
 
 const navItems = [
     { to: '/admin', icon: LayoutDashboard, label: 'Dashboard', end: true },
@@ -57,6 +59,11 @@ const pageNameMap = {
 export default function AdminLayout() {
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [pendingCount, setPendingCount] = useState(0);
+    const [platformSettings, setPlatformSettings] = useState(DEFAULT_PLATFORM_SETTINGS);
+
+    useEffect(() => {
+        return subscribeToPlatformSettings(setPlatformSettings);
+    }, []);
     const { user, userData, storeData, storeId } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
@@ -239,15 +246,15 @@ export default function AdminLayout() {
         lg:translate-x-0
       `}>
                 {/* Brand Header */}
-                <div className="flex items-center justify-between p-5 border-b border-white/10 shrink-0">
-                    <div className="flex items-center gap-3">
-                        <img src="/logo.png" className="w-10 h-10 object-contain rounded-xl shadow-md" alt="eMakan" />
-                        <div>
-                            <h1 className="text-white font-bold text-lg truncate">{storeName}</h1>
-                            <p className="text-orange-400 font-semibold text-xs">eMakan POS</p>
+                <div className="flex items-start justify-between gap-2 p-5 border-b border-white/10 shrink-0">
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                        <img src="/logo.png" className="w-10 h-10 object-contain rounded-xl shadow-md shrink-0 mt-0.5" alt="eMakan" />
+                        <div className="min-w-0 flex-1">
+                            <h1 className="text-white font-bold text-base leading-snug break-words whitespace-normal">{storeName}</h1>
+                            <p className="text-orange-400 font-semibold text-xs mt-0.5">eMakan POS</p>
                         </div>
                     </div>
-                    <button onClick={() => setSidebarOpen(false)} className="lg:hidden p-1 rounded-lg hover:bg-white/10 cursor-pointer">
+                    <button onClick={() => setSidebarOpen(false)} className="lg:hidden p-1 rounded-lg hover:bg-white/10 cursor-pointer shrink-0">
                         <X className="w-5 h-5 text-white" />
                     </button>
                 </div>
@@ -314,7 +321,21 @@ export default function AdminLayout() {
 
             {/* Main Content */}
             <main className="lg:ml-64 pt-14 lg:pt-0 min-h-screen">
+                <PlatformAnnouncementOverlay settings={platformSettings} audience="admin" />
                 <div className="p-4 lg:p-8">
+                    {storeData?.approvalStatus === 'pending_approval' && (
+                        <div className="mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-3">
+                            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                            <div>
+                                <h4 className="text-xs font-bold uppercase tracking-wider">
+                                    Akun Merchant Menunggu Persetujuan Master Admin
+                                </h4>
+                                <p className="text-xs mt-0.5 opacity-90">
+                                    Anda sudah dapat mengatur menu, kategori, dan meja. Pemesanan QR pelanggan akan aktif setelah akun Anda disetujui oleh Master Admin eMakan.
+                                </p>
+                            </div>
+                        </div>
+                    )}
                     {/* SaaS Alert Banner */}
                     {subscription && (subscription.status === 'expired' || subscription.status === 'past_due' || subscription.isExpiringSoon) && location.pathname !== '/admin/subscription' && (
                         <div className={`mb-6 p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 border ${

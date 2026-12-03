@@ -30,9 +30,16 @@ import {
 } from 'lucide-react';
 import Spinner from '../../components/ui/Spinner';
 import toast from 'react-hot-toast';
+import { subscribeToPlatformSettings, DEFAULT_PLATFORM_SETTINGS } from '../../services/platformService';
 
 export default function WalletPage() {
     const { storeId } = useAuth();
+    const [platformSettings, setPlatformSettings] = useState(DEFAULT_PLATFORM_SETTINGS);
+    const minWithdrawalAmount = Math.max(0, Number(platformSettings?.minWithdrawalAmount ?? MIN_WITHDRAWAL_AMOUNT));
+
+    useEffect(() => {
+        return subscribeToPlatformSettings(setPlatformSettings);
+    }, []);
     const [orders, setOrders] = useState([]);
     const [walletData, setWalletData] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -169,8 +176,8 @@ export default function WalletPage() {
     const handleWithdrawSubmit = async (e) => {
         e.preventDefault();
         const num = parseInt(withdrawAmount, 10);
-        if (isNaN(num) || num < MIN_WITHDRAWAL_AMOUNT) {
-            toast.error(`Minimal penarikan adalah ${formatPrice(MIN_WITHDRAWAL_AMOUNT)}`);
+        if (isNaN(num) || num < minWithdrawalAmount) {
+            toast.error(`Minimal penarikan adalah ${formatPrice(minWithdrawalAmount)}`);
             return;
         }
 
@@ -361,7 +368,7 @@ export default function WalletPage() {
                                     {formatPrice(availableBalance)}
                                 </span>
                                 <span className="text-[11px] text-slate-400 mt-1 block">
-                                    Minimal penarikan: {formatPrice(MIN_WITHDRAWAL_AMOUNT)}
+                                    Minimal penarikan: {formatPrice(minWithdrawalAmount)}
                                 </span>
                             </div>
 
@@ -398,8 +405,8 @@ export default function WalletPage() {
                                 if (!walletData?.bankAccount?.accountNumber) {
                                     setShowBankModal(true);
                                     toast('Silakan masukkan nomor rekening tujuan terlebih dahulu', { icon: 'ℹ️' });
-                                } else if (availableBalance < MIN_WITHDRAWAL_AMOUNT) {
-                                    toast.error(`Saldo belum mencukupi (Minimal penarikan ${formatPrice(MIN_WITHDRAWAL_AMOUNT)})`);
+                                } else if (availableBalance < minWithdrawalAmount) {
+                                    toast.error(`Saldo belum mencukupi (Minimal penarikan ${formatPrice(minWithdrawalAmount)})`);
                                 } else {
                                     setShowWithdrawModal(true);
                                 }
@@ -666,7 +673,7 @@ export default function WalletPage() {
                                     </span>
                                     <input
                                         type="number"
-                                        min={MIN_WITHDRAWAL_AMOUNT}
+                                        min={minWithdrawalAmount}
                                         max={availableBalance}
                                         value={withdrawAmount}
                                         onChange={(e) => setWithdrawAmount(e.target.value)}

@@ -1,6 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import {
+    subscribeToPlatformSettings,
+    DEFAULT_PLATFORM_SETTINGS,
+    buildWhatsappLink,
+} from '../services/platformService';
 import {
     QrCode,
     Bike,
@@ -30,6 +35,16 @@ export default function LandingPage() {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [openFaqIndex, setOpenFaqIndex] = useState(0);
     const [previewMode, setPreviewMode] = useState('delivery'); // 'delivery' | 'dinein'
+    const [platformSettings, setPlatformSettings] = useState(DEFAULT_PLATFORM_SETTINGS);
+
+    useEffect(() => {
+        return subscribeToPlatformSettings(setPlatformSettings);
+    }, []);
+
+    const waHelpdeskUrl = buildWhatsappLink(
+        platformSettings.helpdeskWhatsapp,
+        'Halo Tim Helpdesk eMakan, saya ingin bertanya.'
+    );
 
 
     const faqs = [
@@ -623,11 +638,33 @@ export default function LandingPage() {
 
             {/* Footer */}
             <footer className="py-8 px-4 sm:px-6 bg-white border-t border-neutral-200/80 text-center text-xs text-neutral-400">
-                <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px]">
+                <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px]">
                     <div className="flex items-center gap-2">
                         <img src="/logo.png" alt="eMakan" className="w-5 h-5 rounded-md" />
                         <span className="font-bold text-neutral-800">eMakan</span>
                         <span>• Sistem Kasir, QR Meja & Delivery Online Restoran</span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center gap-3 text-neutral-500">
+                        {waHelpdeskUrl && (
+                            <a href={waHelpdeskUrl} target="_blank" rel="noreferrer" className="hover:text-orange-600 font-medium">
+                                CS WhatsApp
+                            </a>
+                        )}
+                        {platformSettings.helpdeskEmail && (
+                            <a href={`mailto:${platformSettings.helpdeskEmail}`} className="hover:text-orange-600 font-medium">
+                                {platformSettings.helpdeskEmail}
+                            </a>
+                        )}
+                        {platformSettings.instagramUrl && (
+                            <a href={platformSettings.instagramUrl} target="_blank" rel="noreferrer" className="hover:text-orange-600 font-medium">
+                                Instagram
+                            </a>
+                        )}
+                        {platformSettings.tiktokUrl && (
+                            <a href={platformSettings.tiktokUrl} target="_blank" rel="noreferrer" className="hover:text-orange-600 font-medium">
+                                TikTok
+                            </a>
+                        )}
                     </div>
                     <div>
                         © {CURRENT_YEAR} eMakan. Semua hak dilindungi.

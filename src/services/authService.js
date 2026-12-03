@@ -1,4 +1,5 @@
 import { supabase } from '../config/supabase';
+import { fetchPlatformSettings } from './platformService';
 
 export const loginWithGoogleIdToken = async (idToken) => {
     const { data, error } = await supabase.auth.signInWithIdToken({
@@ -36,12 +37,24 @@ export const ensureUserStore = async (user, defaultStoreName = 'Resto eMakan') =
         .single();
 
     if (!store) {
+        const platformCfg = await fetchPlatformSettings();
+        const trialDays = Math.max(1, Number(platformCfg?.defaultTrialDays) || 14);
+        const now = new Date();
+        const expiresAt = new Date(now.getTime() + trialDays * 24 * 60 * 60 * 1000).toISOString();
+        const approvalStatus = platformCfg?.registrationPolicy === 'approval' ? 'pending_approval' : 'approved';
+
         await supabase.from('stores').insert([
             {
                 id: user.id,
                 name: defaultStoreName,
                 owner_id: user.id,
-                address: '',
+                address: JSON.stringify({
+                    approvalStatus,
+                    subscriptionPlan: 'trial',
+                    subscriptionStatus: 'trial',
+                    trialStartedAt: now.toISOString(),
+                    subscriptionExpiresAt: expiresAt,
+                }),
                 logo: '',
             }
         ]);

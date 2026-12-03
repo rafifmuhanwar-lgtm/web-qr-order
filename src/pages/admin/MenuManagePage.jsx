@@ -6,6 +6,7 @@ import { Plus, Pencil, Trash2, ImagePlus, UtensilsCrossed } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import Modal from '../../components/ui/Modal';
+import ImageEditorModal from '../../components/ui/ImageEditorModal';
 import Badge from '../../components/ui/Badge';
 import Spinner from '../../components/ui/Spinner';
 import EmptyState from '../../components/ui/EmptyState';
@@ -23,6 +24,7 @@ export default function MenuManagePage() {
     const [editingId, setEditingId] = useState(null);
     const [saving, setSaving] = useState(false);
     const [uploading, setUploading] = useState(false);
+    const [pendingImageFile, setPendingImageFile] = useState(null);
 
     const fetchData = useCallback(async () => {
         try {
@@ -62,16 +64,10 @@ export default function MenuManagePage() {
         setModalOpen(true);
     };
 
-    const handleImageUpload = async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        if (file.size > 2 * 1024 * 1024) {
-            toast.error('Ukuran file maks 2MB');
-            return;
-        }
+    const processAndUploadImage = async (fileToUpload) => {
         setUploading(true);
         try {
-            const url = await uploadMenuImage(file);
+            const url = await uploadMenuImage(fileToUpload);
             setForm((prev) => ({ ...prev, imageUrl: url }));
             toast.success('Foto berhasil diupload');
         } catch {
@@ -79,6 +75,26 @@ export default function MenuManagePage() {
         } finally {
             setUploading(false);
         }
+    };
+
+    const handleImageUpload = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        if (file.size > 10 * 1024 * 1024) {
+            toast.error('Ukuran file maks 10MB');
+            return;
+        }
+        if (file.type === 'image/svg+xml' || file.type === 'image/gif') {
+            await processAndUploadImage(file);
+            return;
+        }
+        setPendingImageFile(file);
+    };
+
+    const handleConfirmEditedImage = async (editedFile) => {
+        setPendingImageFile(null);
+        await processAndUploadImage(editedFile);
     };
 
     const handleSave = async () => {
@@ -243,7 +259,7 @@ export default function MenuManagePage() {
                         )}
                         <label className="flex items-center gap-2 px-4 py-3 rounded-xl border-2 border-dashed border-border hover:border-primary/30 cursor-pointer transition-colors">
                             <ImagePlus className="w-5 h-5 text-slate-400" />
-                            <span className="text-sm text-slate-500">{uploading ? 'Mengupload...' : 'Pilih foto (maks 2MB)'}</span>
+                            <span className="text-sm text-slate-500">{uploading ? 'Mengupload...' : 'Pilih & edit foto (maks 10MB)'}</span>
                             <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
                         </label>
                     </div>
@@ -265,6 +281,16 @@ export default function MenuManagePage() {
                     </div>
                 </div>
             </Modal>
+
+            <ImageEditorModal
+                isOpen={!!pendingImageFile}
+                file={pendingImageFile}
+                onClose={() => setPendingImageFile(null)}
+                onConfirm={handleConfirmEditedImage}
+                title="Edit Foto Produk"
+                defaultAspect="1:1"
+                aspectOptions={['free', '1:1', '4:3', '16:9']}
+            />
         </div>
     );
 }

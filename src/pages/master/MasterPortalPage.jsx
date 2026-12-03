@@ -45,6 +45,14 @@ import {
     Crown,
     AlertTriangle,
     Trash2,
+    Settings,
+    Wrench,
+    Megaphone,
+    Phone,
+    Mail,
+    Eye,
+    Zap,
+    ShieldCheck,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
@@ -55,7 +63,16 @@ import {
     getSubscriptionDetails,
     MONTHLY_SUBSCRIPTION_FEE,
 } from '../../services/subscriptionService';
-import { deleteStore } from '../../services/storeService';
+import { deleteStore, updateStore } from '../../services/storeService';
+import {
+    DEFAULT_PLATFORM_SETTINGS,
+    fetchPlatformSettings,
+    savePlatformSettings,
+} from '../../services/platformService';
+import {
+    MaintenanceLockScreen,
+    PlatformAnnouncementOverlay,
+} from '../../components/ui/PlatformBroadcastOverlay';
 
 export default function MasterPortalPage() {
     const { user } = useAuth();
@@ -86,20 +103,28 @@ export default function MasterPortalPage() {
     const [isSimulating, setIsSimulating] = useState(false);
     const [liveAmount, setLiveAmount] = useState(50123);
 
+    // Platform Global Settings
+    const [platformSettings, setPlatformSettings] = useState(DEFAULT_PLATFORM_SETTINGS);
+    const [savingPlatform, setSavingPlatform] = useState(false);
+    const [previewMaintenance, setPreviewMaintenance] = useState(false);
+    const [previewAnnouncement, setPreviewAnnouncement] = useState(false);
+
     const webhookFullUrl = `${window.location.origin}/api/payment/qris/webhook`;
 
     const fetchAllData = async () => {
         try {
             setRefreshing(true);
-            const [ordersRes, storesRes, usersRes] = await Promise.all([
+            const [ordersRes, storesRes, usersRes, remotePlatform] = await Promise.all([
                 supabase.from('orders').select('*').order('createdAt', { ascending: false }).limit(100),
                 supabase.from('stores').select('*').order('created_at', { ascending: false }),
                 supabase.from('users').select('*').order('created_at', { ascending: false }),
+                fetchPlatformSettings(),
             ]);
 
             if (ordersRes.data) setOrders(ordersRes.data);
             if (storesRes.data) setStores(storesRes.data);
             if (usersRes.data) setUsersList(usersRes.data);
+            if (remotePlatform) setPlatformSettings(remotePlatform);
         } catch (err) {
             console.error('Failed to fetch master data:', err);
             toast.error('Gagal memuat data master portal');
@@ -353,6 +378,31 @@ export default function MasterPortalPage() {
         }
     };
 
+    const handleSavePlatformSettings = async () => {
+        setSavingPlatform(true);
+        const toastId = toast.loading('Menyimpan pengaturan platform ke production...');
+        try {
+            const saved = await savePlatformSettings(platformSettings);
+            setPlatformSettings(saved);
+            toast.success('Pengaturan platform berhasil disimpan & disinkronkan!', { id: toastId });
+        } catch (err) {
+            toast.error(err.message || 'Gagal menyimpan pengaturan platform', { id: toastId });
+        } finally {
+            setSavingPlatform(false);
+        }
+    };
+
+    const handleApproveStore = async (storeId, storeName) => {
+        const toastId = toast.loading(`Menyetujui merchant "${storeName || 'Toko'}"...`);
+        try {
+            await updateStore(storeId, { approvalStatus: 'approved' });
+            toast.success(`Merchant "${storeName}" disetujui & aktif!`, { id: toastId });
+            await fetchAllData();
+        } catch (err) {
+            toast.error(err.message || 'Gagal menyetujui merchant', { id: toastId });
+        }
+    };
+
     const handleDeleteStore = async (storeId, storeName) => {
         const displayName = storeName || 'Toko Ini';
         const confirmMsg = `PERINGATAN HAPUS MERCHANT!\n\nApakah Anda yakin ingin MENGHAPUS merchant "${displayName}"?\n\nSemua data terkait di Supabase (menu, kategori, meja, dan pesanan) akan dibersihkan secara permanen.\n\nKetik nama toko atau "HAPUS" untuk konfirmasi:`;
@@ -547,6 +597,7 @@ export default function MasterPortalPage() {
                         { id: 'orders', label: `Transaksi Global (${orders.length})`, icon: ShoppingBag },
                         { id: 'stores', label: `Merchant Toko (${stores.length})`, icon: Store },
                         { id: 'users', label: `Pengguna & RBAC (${usersList.length})`, icon: Users },
+                        { id: 'platform', label: 'Pengaturan Platform', icon: Settings },
                     ].map((tab) => {
                         const Icon = tab.icon;
                         const isActive = activeTab === tab.id;
@@ -1473,54 +1524,85 @@ export default function MasterPortalPage() {
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            {filteredStores.map((store) => (
-                                <div
-                                    key={store.id}
-                                    className="bg-slate-50/70 border border-border hover:border-slate-300 rounded-2xl p-5 flex flex-col justify-between transition-colors shadow-2xs"
-                                >
-                                    <div>
-                                        <div className="flex items-center justify-between mb-3">
-                                            <span className="w-8 h-8 rounded-xl bg-primary/10 text-primary font-bold flex items-center justify-center text-xs border border-primary/20">
-                                                {store.name?.slice(0, 2).toUpperCase()}
-                                            </span>
-                                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                                Active
-                                            </span>
-                                        </div>
-                                        <h3 className="font-bold text-secondary text-sm mb-1">{store.name}</h3>
-                                        <p className="text-slate-500 text-xs mb-3 line-clamp-2">
-                                            {store.address || 'Alamat toko belum diatur'}
-                                        </p>
-                                        <div className="text-[11px] text-slate-500 space-y-1 font-mono">
-                                            <p className="truncate">Store ID: {store.id}</p>
-                                            <p>WA: {store.whatsappNumber || '-'}</p>
-                                            <p>
-                                                Gratis Ongkir: {store.freeDistanceKm ?? 5} km (Max {store.maxDeliveryKm ?? 20} km)
-                                            </p>
-                                        </div>
-                                    </div>
+                            {filteredStores.map((store) => {
+                                let extra = {};
+                                if (store.address && typeof store.address === 'string' && store.address.startsWith('{')) {
+                                    try {
+                                        extra = JSON.parse(store.address);
+                                    } catch {
+                                        extra = {};
+                                    }
+                                }
+                                const isPendingApproval = extra.approvalStatus === 'pending_approval';
+                                const displayAddress = extra.address || (!store.address?.startsWith('{') ? store.address : '');
 
-                                    <div className="pt-3 mt-3 border-t border-border flex items-center justify-between gap-2">
-                                        <a
-                                            href={`/order/${store.id}`}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-dark transition-colors"
-                                        >
-                                            Menu Pelanggan <ExternalLink className="w-3.5 h-3.5" />
-                                        </a>
-                                        <button
-                                            type="button"
-                                            onClick={() => handleDeleteStore(store.id, store.name)}
-                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50/60 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer"
-                                            title="Hapus merchant permanen dari Supabase"
-                                        >
-                                            <Trash2 className="w-3.5 h-3.5" />
-                                            <span>Hapus</span>
-                                        </button>
+                                return (
+                                    <div
+                                        key={store.id}
+                                        className="bg-slate-50/70 border border-border hover:border-slate-300 rounded-2xl p-5 flex flex-col justify-between transition-colors shadow-2xs"
+                                    >
+                                        <div>
+                                            <div className="flex items-center justify-between mb-3">
+                                                <span className="w-8 h-8 rounded-xl bg-primary/10 text-primary font-bold flex items-center justify-center text-xs border border-primary/20">
+                                                    {store.name?.slice(0, 2).toUpperCase()}
+                                                </span>
+                                                {isPendingApproval ? (
+                                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                                        Menunggu Persetujuan
+                                                    </span>
+                                                ) : (
+                                                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                        Active
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <h3 className="font-bold text-secondary text-sm mb-1">{store.name}</h3>
+                                            <p className="text-slate-500 text-xs mb-3 line-clamp-2">
+                                                {displayAddress || 'Alamat toko belum diatur'}
+                                            </p>
+                                            <div className="text-[11px] text-slate-500 space-y-1 font-mono">
+                                                <p className="truncate">Store ID: {store.id}</p>
+                                                <p>WA: {extra.whatsapp || store.whatsappNumber || '-'}</p>
+                                                <p>
+                                                    Gratis Ongkir: {extra.freeDistanceKm ?? store.freeDistanceKm ?? 5} km (Max {extra.maxDistanceKm ?? store.maxDeliveryKm ?? 20} km)
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div className="pt-3 mt-3 border-t border-border flex items-center justify-between gap-2 flex-wrap">
+                                            <a
+                                                href={`/order/${store.id}`}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-dark transition-colors"
+                                            >
+                                                Menu Pelanggan <ExternalLink className="w-3.5 h-3.5" />
+                                            </a>
+                                            <div className="flex items-center gap-1.5">
+                                                {isPendingApproval && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleApproveStore(store.id, store.name)}
+                                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors cursor-pointer"
+                                                    >
+                                                        <CheckCircle2 className="w-3.5 h-3.5" />
+                                                        <span>Setujui</span>
+                                                    </button>
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDeleteStore(store.id, store.name)}
+                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50/60 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer"
+                                                    title="Hapus merchant permanen dari Supabase"
+                                                >
+                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                    <span>Hapus</span>
+                                                </button>
+                                            </div>
+                                        </div>
                                     </div>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     </div>
                 )}
@@ -1866,7 +1948,484 @@ export default function MasterPortalPage() {
                         </div>
                     </div>
                 )}
+                {/* 8. TAB PENGATURAN PLATFORM GLOBAL */}
+                {activeTab === 'platform' && (
+                    <div className="space-y-6">
+                        {/* Section 1: Mode Pemeliharaan */}
+                        <div className="bg-white border border-border rounded-2xl p-6 shadow-xs space-y-4">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
+                                <div className="flex items-center gap-3">
+                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                                        platformSettings.maintenanceMode
+                                            ? 'bg-rose-50 text-rose-600 border border-rose-200'
+                                            : 'bg-slate-100 text-slate-600'
+                                    }`}>
+                                        <Wrench className="w-5 h-5" />
+                                    </div>
+                                    <div>
+                                        <h2 className="text-sm font-bold text-secondary">
+                                            Mode Pemeliharaan (Maintenance Mode)
+                                        </h2>
+                                        <p className="text-xs text-slate-500 mt-0.5">
+                                            {platformSettings.maintenanceMode
+                                                ? 'Pemesanan Publik Terkunci (Maintenance Aktif)'
+                                                : 'Pemesanan Publik Berjalan Normal'}
+                                        </p>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setPreviewMaintenance(true)}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+                                    >
+                                        <Eye className="w-3.5 h-3.5" />
+                                        <span>Preview Layar</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <label className={`flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition-colors ${
+                                platformSettings.maintenanceMode
+                                    ? 'bg-rose-50/70 border-rose-200'
+                                    : 'bg-slate-50 border-border hover:bg-slate-100/70'
+                            }`}>
+                                <input
+                                    type="checkbox"
+                                    checked={platformSettings.maintenanceMode}
+                                    onChange={(e) =>
+                                        setPlatformSettings({
+                                            ...platformSettings,
+                                            maintenanceMode: e.target.checked,
+                                        })
+                                    }
+                                    className="mt-0.5 w-4 h-4 accent-rose-600 shrink-0"
+                                />
+                                <div>
+                                    <p className="text-xs font-bold text-secondary">
+                                        Kunci Akses Pemesanan Sementara (Aktifkan Mode Pemeliharaan)
+                                    </p>
+                                    <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                                        Gunakan saat Anda sedang melakukan migrasi database Supabase atau upgrade sistem. Pengunjung QR Order tidak akan bisa melakukan pemesanan dan melihat pesan pemeliharaan resmi, sementara Dashboard Admin Kasir tetap dapat diakses untuk laporan & penarikan saldo.
+                                    </p>
+                                </div>
+                            </label>
+
+                            <div className="space-y-1.5">
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Pesan Kustom Pemeliharaan ke Pengunjung
+                                </label>
+                                <textarea
+                                    rows={3}
+                                    value={platformSettings.maintenanceMessage}
+                                    onChange={(e) =>
+                                        setPlatformSettings({
+                                            ...platformSettings,
+                                            maintenanceMessage: e.target.value,
+                                        })
+                                    }
+                                    className="w-full p-3 rounded-xl border border-border text-xs text-slate-800 focus:outline-none focus:border-primary"
+                                    placeholder="Tulis pesan resmi pemeliharaan sistem..."
+                                />
+                            </div>
+                        </div>
+
+                        {/* Section 2: Pengumuman Siaran Global */}
+                        <div className="bg-white border border-border rounded-2xl p-6 shadow-xs space-y-4">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center">
+                                        <Megaphone className="w-5 h-5" />
+                                    </div>
+                                    <div>
+                                        <h2 className="text-sm font-bold text-secondary">
+                                            Pengumuman Siaran Global (Pop-up Modal & Info Bar)
+                                        </h2>
+                                        <p className="text-xs text-slate-500 mt-0.5">
+                                            Tampil otomatis berlogo eMakan di semua perangkat pengunjung (HP & Laptop)
+                                        </p>
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setPreviewAnnouncement(true)}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer self-start sm:self-auto"
+                                >
+                                    <Eye className="w-3.5 h-3.5" />
+                                    <span>Preview Pengumuman</span>
+                                </button>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                <label className="flex items-center gap-2.5 p-3.5 rounded-xl border border-border bg-slate-50 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={platformSettings.announcementEnabled}
+                                        onChange={(e) =>
+                                            setPlatformSettings({
+                                                ...platformSettings,
+                                                announcementEnabled: e.target.checked,
+                                            })
+                                        }
+                                        className="w-4 h-4 accent-primary"
+                                    />
+                                    <span className="text-xs font-bold text-secondary">Aktifkan Pengumuman</span>
+                                </label>
+
+                                <div className="space-y-1">
+                                    <label className="block text-[11px] font-semibold text-slate-500">
+                                        Target Audiens
+                                    </label>
+                                    <select
+                                        value={platformSettings.announcementTarget}
+                                        onChange={(e) =>
+                                            setPlatformSettings({
+                                                ...platformSettings,
+                                                announcementTarget: e.target.value,
+                                            })
+                                        }
+                                        className="w-full px-3 py-2 rounded-xl border border-border bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-primary"
+                                    >
+                                        <option value="all">Semua (Pelanggan & Kasir Admin)</option>
+                                        <option value="customer">Hanya Pelanggan (Order QR)</option>
+                                        <option value="admin">Hanya Kasir / Owner Resto</option>
+                                    </select>
+                                </div>
+
+                                <div className="space-y-1">
+                                    <label className="block text-[11px] font-semibold text-slate-500">
+                                        Mode Tampilan
+                                    </label>
+                                    <select
+                                        value={platformSettings.announcementDisplayMode}
+                                        onChange={(e) =>
+                                            setPlatformSettings({
+                                                ...platformSettings,
+                                                announcementDisplayMode: e.target.value,
+                                            })
+                                        }
+                                        className="w-full px-3 py-2 rounded-xl border border-border bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-primary"
+                                    >
+                                        <option value="modal">Pop-up Modal Resmi</option>
+                                        <option value="banner">Info Bar Tipis di Atas Layar</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Judul Pengumuman
+                                </label>
+                                <input
+                                    type="text"
+                                    value={platformSettings.announcementTitle}
+                                    onChange={(e) =>
+                                        setPlatformSettings({
+                                            ...platformSettings,
+                                            announcementTitle: e.target.value,
+                                        })
+                                    }
+                                    className="w-full px-3.5 py-2.5 rounded-xl border border-border text-xs font-semibold text-slate-800 focus:outline-none focus:border-primary"
+                                />
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Isi Pengumuman
+                                </label>
+                                <textarea
+                                    rows={6}
+                                    value={platformSettings.announcementMessage}
+                                    onChange={(e) =>
+                                        setPlatformSettings({
+                                            ...platformSettings,
+                                            announcementMessage: e.target.value,
+                                        })
+                                    }
+                                    className="w-full p-3 rounded-xl border border-border text-xs text-slate-800 leading-relaxed focus:outline-none focus:border-primary"
+                                />
+                            </div>
+                        </div>
+
+                        {/* Section 3: Kebijakan Finansial & Pendaftaran */}
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            {/* Kebijakan Finansial */}
+                            <div className="bg-white border border-border rounded-2xl p-6 shadow-xs space-y-4">
+                                <div className="flex items-center gap-2.5 pb-3 border-b border-border">
+                                    <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center">
+                                        <DollarSign className="w-4 h-4" />
+                                    </div>
+                                    <div>
+                                        <h2 className="text-sm font-bold text-secondary">
+                                            Kebijakan Finansial Platform & Penarikan Saldo
+                                        </h2>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <label className="block text-xs font-semibold text-slate-700">
+                                        Batas Minimum Penarikan Saldo Merchant (IDR)
+                                    </label>
+                                    <div className="flex items-center rounded-xl border border-border overflow-hidden focus-within:border-primary">
+                                        <span className="px-3 py-2 bg-slate-50 border-r border-border text-xs font-bold text-slate-500">
+                                            Rp
+                                        </span>
+                                        <input
+                                            type="number"
+                                            min={0}
+                                            step={1000}
+                                            value={platformSettings.minWithdrawalAmount}
+                                            onChange={(e) =>
+                                                setPlatformSettings({
+                                                    ...platformSettings,
+                                                    minWithdrawalAmount: e.target.value,
+                                                })
+                                            }
+                                            className="w-full px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:outline-none"
+                                        />
+                                    </div>
+                                    <p className="text-[11px] text-slate-500">
+                                        Batas minimal saldo yang harus dicapai merchant sebelum mengajukan pencairan dana (Default: Rp 20.000).
+                                    </p>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <label className="block text-xs font-semibold text-slate-700">
+                                        Biaya Layanan Platform per Pesanan (IDR)
+                                    </label>
+                                    <div className="flex items-center rounded-xl border border-border overflow-hidden focus-within:border-primary">
+                                        <span className="px-3 py-2 bg-slate-50 border-r border-border text-xs font-bold text-slate-500">
+                                            Rp
+                                        </span>
+                                        <input
+                                            type="number"
+                                            min={0}
+                                            step={500}
+                                            value={platformSettings.platformFeePerOrder}
+                                            onChange={(e) =>
+                                                setPlatformSettings({
+                                                    ...platformSettings,
+                                                    platformFeePerOrder: e.target.value,
+                                                })
+                                            }
+                                            className="w-full px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:outline-none"
+                                        />
+                                    </div>
+                                    <p className="text-[11px] text-slate-500">
+                                        Biaya admin transaksi per pesanan pelanggan (Isi 0 jika tidak ada biaya tambahan).
+                                    </p>
+                                </div>
+                            </div>
+
+                            {/* Kebijakan Pendaftaran Merchant Baru */}
+                            <div className="bg-white border border-border rounded-2xl p-6 shadow-xs space-y-4">
+                                <div className="flex items-center gap-2.5 pb-3 border-b border-border">
+                                    <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center">
+                                        <Store className="w-4 h-4" />
+                                    </div>
+                                    <div>
+                                        <h2 className="text-sm font-bold text-secondary">
+                                            Kebijakan Pendaftaran Merchant Baru
+                                        </h2>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-2.5">
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setPlatformSettings({
+                                                ...platformSettings,
+                                                registrationPolicy: 'instant',
+                                            })
+                                        }
+                                        className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                                            platformSettings.registrationPolicy === 'instant'
+                                                ? 'border-primary bg-primary/5 ring-2 ring-primary/15'
+                                                : 'border-border bg-white hover:bg-slate-50'
+                                        }`}
+                                    >
+                                        <div className="flex items-center gap-2 font-bold text-xs text-secondary">
+                                            <Zap className="w-4 h-4 text-amber-500" />
+                                            <span>Langsung Aktif (Instant Active)</span>
+                                        </div>
+                                        <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                                            Merchant baru yang registrasi dapat langsung mengatur profil, menambah menu, dan membagikan QR meja tanpa menunggu persetujuan.
+                                        </p>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setPlatformSettings({
+                                                ...platformSettings,
+                                                registrationPolicy: 'approval',
+                                            })
+                                        }
+                                        className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                                            platformSettings.registrationPolicy === 'approval'
+                                                ? 'border-primary bg-primary/5 ring-2 ring-primary/15'
+                                                : 'border-border bg-white hover:bg-slate-50'
+                                        }`}
+                                    >
+                                        <div className="flex items-center gap-2 font-bold text-xs text-secondary">
+                                            <ShieldCheck className="w-4 h-4 text-blue-600" />
+                                            <span>Perlu Persetujuan (Approval Needed)</span>
+                                        </div>
+                                        <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                                            Akun merchant baru berstatus ditinjau terlebih dahulu oleh Master Admin di tab "Merchant Toko" sebelum dapat menerima pesanan pelanggan.
+                                        </p>
+                                    </button>
+                                </div>
+
+                                <div className="space-y-1.5 pt-1">
+                                    <label className="block text-xs font-semibold text-slate-700">
+                                        Durasi Trial Otomatis Merchant Baru (Hari)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        max={90}
+                                        value={platformSettings.defaultTrialDays}
+                                        onChange={(e) =>
+                                            setPlatformSettings({
+                                                ...platformSettings,
+                                                defaultTrialDays: e.target.value,
+                                            })
+                                        }
+                                        className="w-full px-3.5 py-2 rounded-xl border border-border text-xs font-mono font-bold text-slate-800 focus:outline-none focus:border-primary"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Section 4: Pusat Kontak Helpdesk & Media Sosial */}
+                        <div className="bg-white border border-border rounded-2xl p-6 shadow-xs space-y-4">
+                            <div className="flex items-center gap-2.5 pb-3 border-b border-border">
+                                <div className="w-9 h-9 rounded-xl bg-slate-100 text-secondary flex items-center justify-center">
+                                    <Phone className="w-4 h-4" />
+                                </div>
+                                <div>
+                                    <h2 className="text-sm font-bold text-secondary">
+                                        Pusat Kontak Helpdesk & Media Sosial Resmi eMakan
+                                    </h2>
+                                    <p className="text-xs text-slate-500">
+                                        Ditampilkan pada halaman depan, pusat bantuan, dan layar pemeliharaan
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="space-y-1.5">
+                                    <label className="block text-xs font-semibold text-slate-700">
+                                        Nomor WhatsApp CS / Helpdesk
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={platformSettings.helpdeskWhatsapp}
+                                        onChange={(e) =>
+                                            setPlatformSettings({
+                                                ...platformSettings,
+                                                helpdeskWhatsapp: e.target.value,
+                                            })
+                                        }
+                                        className="w-full px-3.5 py-2.5 rounded-xl border border-border text-xs font-mono text-slate-800 focus:outline-none focus:border-primary"
+                                    />
+                                    <p className="text-[11px] text-slate-500">
+                                        Gunakan format nomor internasional tanpa spasi (misal: +6282114060829).
+                                    </p>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <label className="block text-xs font-semibold text-slate-700">
+                                        Email Helpdesk Resmi
+                                    </label>
+                                    <div className="relative">
+                                        <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-3" />
+                                        <input
+                                            type="email"
+                                            value={platformSettings.helpdeskEmail}
+                                            onChange={(e) =>
+                                                setPlatformSettings({
+                                                    ...platformSettings,
+                                                    helpdeskEmail: e.target.value,
+                                                })
+                                            }
+                                            className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-border text-xs text-slate-800 focus:outline-none focus:border-primary"
+                                        />
+                                    </div>
+                                    <p className="text-[11px] text-slate-500">
+                                        Alamat email resmi untuk pengaduan & bantuan teknis.
+                                    </p>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <label className="block text-xs font-semibold text-slate-700">
+                                        Akun Instagram Resmi
+                                    </label>
+                                    <input
+                                        type="url"
+                                        value={platformSettings.instagramUrl}
+                                        onChange={(e) =>
+                                            setPlatformSettings({
+                                                ...platformSettings,
+                                                instagramUrl: e.target.value,
+                                            })
+                                        }
+                                        className="w-full px-3.5 py-2.5 rounded-xl border border-border text-xs text-slate-800 focus:outline-none focus:border-primary"
+                                    />
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <label className="block text-xs font-semibold text-slate-700">
+                                        Akun TikTok Resmi
+                                    </label>
+                                    <input
+                                        type="url"
+                                        value={platformSettings.tiktokUrl}
+                                        onChange={(e) =>
+                                            setPlatformSettings({
+                                                ...platformSettings,
+                                                tiktokUrl: e.target.value,
+                                            })
+                                        }
+                                        className="w-full px-3.5 py-2.5 rounded-xl border border-border text-xs text-slate-800 focus:outline-none focus:border-primary"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Save Action */}
+                        <div className="flex justify-end">
+                            <button
+                                type="button"
+                                onClick={handleSavePlatformSettings}
+                                disabled={savingPlatform}
+                                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-secondary hover:bg-slate-800 text-white text-xs font-bold shadow-md transition-colors cursor-pointer disabled:opacity-60"
+                            >
+                                <Save className="w-4 h-4" />
+                                <span>{savingPlatform ? 'Menyimpan...' : 'Simpan Pengaturan Platform'}</span>
+                            </button>
+                        </div>
+                    </div>
+                )}
             </main>
+
+            {/* Live Preview Overlays for Master Admin */}
+            {previewMaintenance && (
+                <MaintenanceLockScreen
+                    settings={platformSettings}
+                    isPreview
+                    onClosePreview={() => setPreviewMaintenance(false)}
+                />
+            )}
+            {previewAnnouncement && (
+                <PlatformAnnouncementOverlay
+                    settings={platformSettings}
+                    isPreview
+                    onClosePreview={() => setPreviewAnnouncement(false)}
+                />
+            )}
         </div>
     );
 }
