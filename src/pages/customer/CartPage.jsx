@@ -1,12 +1,13 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../../config/supabase';
-import { createOrder, deleteOrder } from '../../services/orderService';
+import { createOrder, deleteOrder, broadcastOrderChange } from '../../services/orderService';
+import { uploadMenuImage } from '../../services/menuService';
 import { getStore } from '../../services/storeService';
 import { parseStoreConfig, calculateDistanceKm, calculateShippingFee } from '../../utils/deliveryUtils';
 import { validateCustomerName } from '../../utils/nameValidator';
 import { getPayhookConfig } from '../../services/payhookService';
-import { subscribeToPlatformSettings, DEFAULT_PLATFORM_SETTINGS } from '../../services/platformService';
+import { subscribeToPlatformSettings, DEFAULT_PLATFORM_SETTINGS, buildWhatsappLink } from '../../services/platformService';
 import { generateDynamicQris, generateUniqueAmount, MASTER_QRIS_STATIC } from '../../utils/qrisUtils';
 import { playNotificationSound } from '../../utils/soundUtils';
 import { QRCodeSVG } from 'qrcode.react';
@@ -31,6 +32,9 @@ import {
     ShieldCheck,
     RefreshCw,
     StickyNote,
+    Clock,
+    Upload,
+    MessageCircle,
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import MapPicker from '../../components/ui/MapPicker';
@@ -64,6 +68,11 @@ export default function CartPage() {
     const [paymentSuccess, setPaymentSuccess] = useState(false);
     const [manualChecking, setManualChecking] = useState(false);
     const [qrisPayload, setQrisPayload] = useState('');
+    const [qrisSecondsLeft, setQrisSecondsLeft] = useState(900); // 15 menit
+    const [qrisExpired, setQrisExpired] = useState(false);
+    const [showProofUpload, setShowProofUpload] = useState(false);
+    const [uploadingProof, setUploadingProof] = useState(false);
+    const [proofSubmitted, setProofSubmitted] = useState(false);
 
     // Delivery & Coordinates State
     const [storeConfig, setStoreConfig] = useState(null);
@@ -289,6 +298,10 @@ export default function CartPage() {
 
         setQrisPayload(dynamicCode);
         setPaymentSuccess(false);
+        setQrisSecondsLeft(900);
+        setQrisExpired(false);
+        setShowProofUpload(false);
+        setProofSubmitted(false);
         setSubmitting(true);
 
         try {
@@ -329,9 +342,35 @@ export default function CartPage() {
         }, 1500);
     }, [activeOrderId, paymentSuccess, storeId, tableId, navigate]);
 
+    // 15-Minute QRIS Countdown Timer
+    useEffect(() => {
+        if (!showQrisModal || paymentSuccess || proofSubmitted || qrisExpired) return undefined;
+
+        const timer = setInterval(() => {
+            setQrisSecondsLeft((prev) => {
+                if (prev <= 1) {
+                    setQrisExpired(true);
+                    if (activeOrderId) {
+                        deleteOrder(activeOrderId, storeId).catch(() => {});
+                    }
+                    return 0;
+                }
+                return prev - 1;
+            });
+        }, 1000);
+
+        return () => clearInterval(timer);
+    }, [showQrisModal, paymentSuccess, proofSubmitted, qrisExpired, activeOrderId, storeId]);
+
+    const formatCountdown = (totalSec) => {
+        const mins = Math.floor(totalSec / 60);
+        const secs = totalSec % 60;
+        return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    };
+
     // Real-time automatic listener for QRIS payment
     useEffect(() => {
-        if (!activeOrderId || !showQrisModal || paymentSuccess) return;
+        if (!activeOrderId || !showQrisModal || paymentSuccess || qrisExpired) return;
 
         let isMounted = true;
 
@@ -388,7 +427,7 @@ export default function CartPage() {
             supabase.removeChannel(broadcastChannel);
             supabase.removeChannel(postgresChannel);
         };
-    }, [activeOrderId, showQrisModal, paymentSuccess, triggerPaymentSuccess]);
+    }, [activeOrderId, showQrisModal, paymentSuccess, qrisExpired, triggerPaymentSuccess]);
 
     // Manual check fallback button if Payhook notification is slightly delayed
     const handleManualCheckPayment = async () => {
@@ -406,15 +445,81 @@ export default function CartPage() {
                 toast.success('Pembayaran QRIS lunas!', { id: toastId });
                 triggerPaymentSuccess(data.id);
             } else {
-                toast('Pembayaran belum terdeteksi. Pastikan transfer sudah berhasil di aplikasi m-Banking/e-Wallet Anda.', {
+                toast('Pembayaran belum terdeteksi otomatis. Anda dapat mengirim bukti transfer di bawah agar diverifikasi admin.', {
                     id: toastId,
                     icon: '⏳',
+                    duration: 4500,
                 });
+                setShowProofUpload(true);
             }
         } catch {
             toast.error('Gagal mengecek status pembayaran', { id: toastId });
         } finally {
             setManualChecking(false);
+        }
+    };
+
+    // Upload Bukti Pembayaran jika terjadi kendala deteksi otomatis
+    const handleUploadPaymentProof = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file || !activeOrderId || uploadingProof) return;
+        if (file.size > 10 * 1024 * 1024) {
+            toast.error('Ukuran file maksimal 10MB');
+            return;
+        }
+
+        setUploadingProof(true);
+        const toastId = toast.loading('Mengompres & mengunggah bukti transfer...');
+        try {
+            const proofUrl = await uploadMenuImage(file);
+            const { data: currentOrder } = await supabase
+                .from('orders')
+                .select('notes')
+                .eq('id', activeOrderId)
+                .single();
+
+            let parsedNotes = {};
+            try {
+                parsedNotes =
+                    currentOrder?.notes && typeof currentOrder.notes === 'string' && currentOrder.notes.startsWith('{')
+                        ? JSON.parse(currentOrder.notes)
+                        : { userNotes: currentOrder?.notes || '' };
+            } catch {
+                parsedNotes = { userNotes: currentOrder?.notes || '' };
+            }
+
+            parsedNotes.paymentProofUrl = proofUrl;
+            parsedNotes.proofUploadedAt = new Date().toISOString();
+
+            const { error } = await supabase
+                .from('orders')
+                .update({
+                    status: 'pending_verification',
+                    notes: JSON.stringify(parsedNotes),
+                })
+                .eq('id', activeOrderId);
+
+            if (error) throw error;
+
+            broadcastOrderChange({
+                orderId: activeOrderId,
+                storeId,
+                type: 'proof_uploaded',
+            });
+
+            setProofSubmitted(true);
+            setCart([]);
+            sessionStorage.removeItem(`cart_${storeId}_${tableId || 'online'}`);
+            if (storeId) {
+                sessionStorage.setItem(`emakan_active_order_${storeId}`, activeOrderId);
+            }
+            toast.success('Bukti transfer terkirim! Menunggu verifikasi admin.', { id: toastId });
+        } catch (err) {
+            console.error('Upload proof error:', err);
+            toast.error('Gagal mengunggah bukti transfer. Silakan coba lagi.', { id: toastId });
+        } finally {
+            setUploadingProof(false);
         }
     };
 
@@ -931,6 +1036,80 @@ export default function CartPage() {
                                     <span>Mengalihkan ke status pesanan...</span>
                                 </div>
                             </div>
+                        ) : proofSubmitted ? (
+                            <div className="py-6 text-center space-y-4 animate-fade-in">
+                                <div className="w-16 h-16 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto shadow-sm">
+                                    <Clock className="w-8 h-8" />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <h3 className="text-lg font-bold text-secondary">Bukti Pembayaran Diterima</h3>
+                                    <p className="text-xs text-slate-500 max-w-xs mx-auto leading-relaxed">
+                                        Admin kami sedang memverifikasi bukti transfer Anda. Setelah terverifikasi, pesanan otomatis masuk ke dapur.
+                                    </p>
+                                    <p className="text-[11px] font-mono text-slate-400">
+                                        Order ID: #{activeOrderId?.slice(0, 8)}
+                                    </p>
+                                </div>
+                                <div className="space-y-2 pt-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setShowQrisModal(false);
+                                            navigate(`/order-status/${activeOrderId}`);
+                                        }}
+                                        className="w-full py-3 rounded-xl bg-secondary hover:bg-slate-800 text-white text-xs font-bold transition-colors cursor-pointer"
+                                    >
+                                        Pantau Status Pesanan
+                                    </button>
+                                    {platformSettings?.helpdeskWhatsapp && (
+                                        <a
+                                            href={buildWhatsappLink(
+                                                platformSettings.helpdeskWhatsapp,
+                                                `Halo Admin eMakan, saya sudah upload bukti transfer untuk Order ID #${activeOrderId?.slice(0, 8)} sebesar ${formatPrice(pendingOrderPayload?.payAmount || finalTotal)}. Mohon dibantu verifikasi.`
+                                            )}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="inline-flex items-center justify-center gap-1.5 w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
+                                        >
+                                            <MessageCircle className="w-4 h-4" />
+                                            <span>Konfirmasi via WhatsApp CS</span>
+                                        </a>
+                                    )}
+                                </div>
+                            </div>
+                        ) : qrisExpired ? (
+                            <div className="py-6 text-center space-y-4 animate-fade-in">
+                                <div className="w-16 h-16 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto shadow-sm">
+                                    <AlertCircle className="w-8 h-8" />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <h3 className="text-lg font-bold text-secondary">Waktu QRIS Habis (15 Menit)</h3>
+                                    <p className="text-xs text-slate-500 max-w-xs mx-auto leading-relaxed">
+                                        Kode QRIS sudah kedaluwarsa demi keamanan transaksi. Silakan buat kode QRIS baru untuk melanjutkan pembayaran.
+                                    </p>
+                                </div>
+                                <div className="flex gap-2 pt-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setShowQrisModal(false);
+                                            setActiveOrderId(null);
+                                            setPendingOrderPayload(null);
+                                            setQrisExpired(false);
+                                        }}
+                                        className="flex-1 py-2.5 rounded-xl border border-border text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                                    >
+                                        Tutup
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={handleSubmit}
+                                        className="flex-1 py-2.5 rounded-xl bg-primary hover:bg-primary-dark text-white text-xs font-bold cursor-pointer"
+                                    >
+                                        Buat QRIS Baru
+                                    </button>
+                                </div>
+                            </div>
                         ) : (
                             /* Layar QRIS Scan dengan Deteksi Otomatis Real-time */
                             <>
@@ -942,6 +1121,12 @@ export default function CartPage() {
                                         </div>
                                         <div>
                                             <h3 className="font-bold text-sm text-secondary">Scan Bayar QRIS</h3>
+                                            <p className={`text-[11px] font-mono font-bold flex items-center gap-1 ${
+                                                qrisSecondsLeft <= 120 ? 'text-rose-600 animate-pulse' : 'text-slate-500'
+                                            }`}>
+                                                <Clock className="w-3 h-3" />
+                                                <span>Berlaku {formatCountdown(qrisSecondsLeft)}</span>
+                                            </p>
                                         </div>
                                     </div>
                                     <button
@@ -1040,15 +1225,45 @@ export default function CartPage() {
                                 </div>
 
                                 {/* Fallback Options */}
-                                <div className="space-y-1.5 text-center pt-1">
-                                    <button
-                                        type="button"
-                                        onClick={handleManualCheckPayment}
-                                        disabled={manualChecking}
-                                        className="text-xs font-semibold text-slate-500 hover:text-primary transition-colors cursor-pointer py-1 disabled:opacity-50"
-                                    >
-                                        {manualChecking ? 'Sedang Memeriksa...' : 'Sudah transfer tapi belum terdeteksi? Cek Status'}
-                                    </button>
+                                <div className="space-y-2 text-center pt-1">
+                                    <div className="flex items-center justify-center gap-3 flex-wrap">
+                                        <button
+                                            type="button"
+                                            onClick={handleManualCheckPayment}
+                                            disabled={manualChecking}
+                                            className="text-xs font-semibold text-slate-600 hover:text-primary transition-colors cursor-pointer py-1 disabled:opacity-50 underline underline-offset-2"
+                                        >
+                                            {manualChecking ? 'Sedang Memeriksa...' : 'Cek Status Pembayaran'}
+                                        </button>
+                                        <span className="text-slate-300">•</span>
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowProofUpload((prev) => !prev)}
+                                            className="text-xs font-semibold text-amber-700 hover:text-amber-800 transition-colors cursor-pointer py-1"
+                                        >
+                                            {showProofUpload ? 'Sembunyikan Upload Bukti' : 'Kendala? Upload Bukti Bayar'}
+                                        </button>
+                                    </div>
+
+                                    {showProofUpload && (
+                                        <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-left space-y-2 animate-fade-in">
+                                            <p className="text-[11px] font-semibold text-slate-700">
+                                                Sudah transfer tapi belum terdeteksi? Unggah screenshot bukti transfer Anda untuk verifikasi admin:
+                                            </p>
+                                            <label className="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl border-2 border-dashed border-primary/40 bg-white hover:bg-primary/5 text-primary text-xs font-bold cursor-pointer transition-colors">
+                                                <Upload className="w-4 h-4" />
+                                                <span>{uploadingProof ? 'Mengunggah Bukti...' : 'Pilih Screenshot Bukti Transfer'}</span>
+                                                <input
+                                                    type="file"
+                                                    accept="image/*"
+                                                    onChange={handleUploadPaymentProof}
+                                                    disabled={uploadingProof}
+                                                    className="hidden"
+                                                />
+                                            </label>
+                                        </div>
+                                    )}
+
                                     <div>
                                         <button
                                             type="button"

@@ -108,6 +108,7 @@ export default function MasterPortalPage() {
     const [savingPlatform, setSavingPlatform] = useState(false);
     const [previewMaintenance, setPreviewMaintenance] = useState(false);
     const [previewAnnouncement, setPreviewAnnouncement] = useState(false);
+    const [proofPreviewModal, setProofPreviewModal] = useState(null);
 
     const webhookFullUrl = `${window.location.origin}/api/payment/qris/webhook`;
 
@@ -1432,8 +1433,19 @@ export default function MasterPortalPage() {
                                     ) : (
                                         filteredOrders.map((order) => {
                                             const isPaid = order.paymentStatus === 'paid';
+                                            let parsedNotes = {};
+                                            if (order.notes && typeof order.notes === 'string' && order.notes.startsWith('{')) {
+                                                try {
+                                                    parsedNotes = JSON.parse(order.notes);
+                                                } catch {
+                                                    parsedNotes = {};
+                                                }
+                                            }
+                                            const proofUrl = parsedNotes.paymentProofUrl || null;
+                                            const isPendingVerification = order.status === 'pending_verification' || Boolean(proofUrl && !isPaid);
+
                                             return (
-                                                <tr key={order.id} className="hover:bg-slate-50/70 transition-colors">
+                                                <tr key={order.id} className={`hover:bg-slate-50/70 transition-colors ${isPendingVerification && !isPaid ? 'bg-amber-50/40' : ''}`}>
                                                     <td className="py-3.5 px-3 font-mono font-bold text-secondary">
                                                         #{order.id.slice(0, 8)}
                                                     </td>
@@ -1461,6 +1473,10 @@ export default function MasterPortalPage() {
                                                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                                                 <CheckCircle2 className="w-3 h-3" /> Lunas
                                                             </span>
+                                                        ) : isPendingVerification ? (
+                                                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                                                                <Eye className="w-3 h-3" /> Ada Bukti Bayar
+                                                            </span>
                                                         ) : (
                                                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
                                                                 <Clock className="w-3 h-3" /> Menunggu
@@ -1476,20 +1492,41 @@ export default function MasterPortalPage() {
                                                             : '-'}
                                                     </td>
                                                     <td className="py-3.5 px-3 text-right">
-                                                        {!isPaid ? (
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handleVerifyPayment(order.id, order.totalPrice)}
-                                                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold transition-colors inline-flex items-center gap-1 cursor-pointer shadow-2xs"
-                                                            >
-                                                                <CheckCircle2 className="w-3 h-3" />
-                                                                Verifikasi Lunas
-                                                            </button>
-                                                        ) : (
-                                                            <span className="text-[11px] text-emerald-700 font-semibold">
-                                                                Lunas ✓
-                                                            </span>
-                                                        )}
+                                                        <div className="inline-flex items-center gap-1.5 justify-end">
+                                                            {proofUrl && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        setProofPreviewModal({
+                                                                            orderId: order.id,
+                                                                            customerName: order.customerName,
+                                                                            amount: parsedNotes.payAmount || order.totalPrice,
+                                                                            proofUrl,
+                                                                            uploadedAt: parsedNotes.proofUploadedAt,
+                                                                            isPaid,
+                                                                        })
+                                                                    }
+                                                                    className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-[11px] font-bold transition-colors inline-flex items-center gap-1 cursor-pointer"
+                                                                >
+                                                                    <Eye className="w-3 h-3" />
+                                                                    Bukti
+                                                                </button>
+                                                            )}
+                                                            {!isPaid ? (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleVerifyPayment(order.id, order.totalPrice)}
+                                                                    className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold transition-colors inline-flex items-center gap-1 cursor-pointer shadow-2xs"
+                                                                >
+                                                                    <CheckCircle2 className="w-3 h-3" />
+                                                                    Verifikasi Lunas
+                                                                </button>
+                                                            ) : (
+                                                                <span className="text-[11px] text-emerald-700 font-semibold">
+                                                                    Lunas ✓
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                     </td>
                                                 </tr>
                                             );
@@ -2425,6 +2462,63 @@ export default function MasterPortalPage() {
                     isPreview
                     onClosePreview={() => setPreviewAnnouncement(false)}
                 />
+            )}
+
+            {/* Modal Preview Bukti Transfer Pelanggan */}
+            {proofPreviewModal && (
+                <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+                    <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-xs" onClick={() => setProofPreviewModal(null)} />
+                    <div className="relative bg-white rounded-2xl shadow-2xl border border-border w-full max-w-md overflow-hidden animate-fade-in">
+                        <div className="flex items-center justify-between px-5 py-3.5 border-b border-border">
+                            <div>
+                                <h3 className="text-sm font-bold text-secondary">
+                                    Bukti Transfer #{proofPreviewModal.orderId.slice(0, 8)}
+                                </h3>
+                                <p className="text-[11px] text-slate-500">
+                                    {proofPreviewModal.customerName} • Rp {Number(proofPreviewModal.amount || 0).toLocaleString('id-ID')}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setProofPreviewModal(null)}
+                                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"
+                            >
+                                <XCircle className="w-4 h-4" />
+                            </button>
+                        </div>
+                        <div className="p-4 bg-slate-900 flex items-center justify-center max-h-[60vh] overflow-auto">
+                            <img
+                                src={proofPreviewModal.proofUrl}
+                                alt="Bukti Transfer"
+                                className="max-w-full max-h-[55vh] object-contain rounded-lg"
+                            />
+                        </div>
+                        <div className="p-4 border-t border-border flex items-center justify-between gap-2 bg-white">
+                            <button
+                                type="button"
+                                onClick={() => setProofPreviewModal(null)}
+                                className="px-4 py-2 rounded-xl border border-border text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                            >
+                                Tutup
+                            </button>
+                            {!proofPreviewModal.isPaid && (
+                                <button
+                                    type="button"
+                                    onClick={async () => {
+                                        const id = proofPreviewModal.orderId;
+                                        const amt = proofPreviewModal.amount;
+                                        setProofPreviewModal(null);
+                                        await handleVerifyPayment(id, amt);
+                                    }}
+                                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                                >
+                                    <CheckCircle2 className="w-4 h-4" />
+                                    <span>Verifikasi Lunas Sekarang</span>
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                </div>
             )}
         </div>
     );

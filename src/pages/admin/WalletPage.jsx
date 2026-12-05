@@ -362,7 +362,7 @@ export default function WalletPage() {
                         <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
                                 <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-                                    Nominal Siap Ditarik
+                                    Nominal Siap Ditarik (Settled H+1)
                                 </span>
                                 <span className="text-2xl font-extrabold text-secondary font-mono mt-1 block">
                                     {formatPrice(availableBalance)}
@@ -370,6 +370,11 @@ export default function WalletPage() {
                                 <span className="text-[11px] text-slate-400 mt-1 block">
                                     Minimal penarikan: {formatPrice(minWithdrawalAmount)}
                                 </span>
+                                {(walletData?.pendingSettlement || 0) > 0 && (
+                                    <span className="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-800">
+                                        Menunggu Settlement H+1 (24 jam): {formatPrice(walletData.pendingSettlement)}
+                                    </span>
+                                )}
                             </div>
 
                             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col justify-between">

@@ -201,8 +201,21 @@ export default function OrderStatusPage() {
                 </div>
             )}
 
+            {/* Pending Verification Notice (when customer already uploaded proof) */}
+            {order.status === 'pending_verification' && order.paymentStatus !== 'paid' && (
+                <div className="bg-amber-50 border border-amber-200 rounded-3xl p-5 text-center space-y-2.5 animate-fade-in">
+                    <div className="w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto">
+                        <Clock className="w-6 h-6" />
+                    </div>
+                    <h4 className="text-sm font-bold text-amber-950">Bukti Transfer Sedang Diverifikasi</h4>
+                    <p className="text-xs text-amber-800 leading-relaxed">
+                        Terima kasih! Bukti pembayaran Anda sudah kami terima. Pesanan otomatis diteruskan ke dapur setelah admin memverifikasi mutasi.
+                    </p>
+                </div>
+            )}
+
             {/* Payhook QRIS Payment Section */}
-            {order.paymentMethod === 'qris' && order.paymentStatus !== 'paid' && (
+            {order.paymentMethod === 'qris' && order.paymentStatus !== 'paid' && order.status !== 'pending_verification' && (
                 <div className="bg-white rounded-3xl border border-border p-5 shadow-sm text-center animate-fade-in space-y-4">
                     {/* Payhook Merchant Header */}
                     <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3">

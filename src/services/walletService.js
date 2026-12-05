@@ -17,9 +17,27 @@ export const POPULAR_BANKS = [
 ];
 
 export const MIN_WITHDRAWAL_AMOUNT = 20000;
+export const SETTLEMENT_HOLD_MS = 24 * 60 * 60 * 1000; // Settlement H+1 (24 jam)
+
+function getPaidTimestampMs(order) {
+    if (order?.notes && typeof order.notes === 'string' && order.notes.startsWith('{')) {
+        try {
+            const parsed = JSON.parse(order.notes);
+            if (parsed.paidAt) {
+                const t = new Date(parsed.paidAt).getTime();
+                if (!isNaN(t)) return t;
+            }
+        } catch {
+            // ignore
+        }
+    }
+    const raw = order?.createdAt || order?.created_at;
+    const t = raw ? new Date(raw).getTime() : 0;
+    return isNaN(t) ? 0 : t;
+}
 
 /**
- * Hitung kalkulasi saldo Escrow dari pesanan dan penarikan
+ * Hitung kalkulasi saldo Escrow dari pesanan dan penarikan (dengan aturan Settlement H+1 / 24 jam)
  */
 export function calculateWalletSummary(orders = [], withdrawals = []) {
     // 1. Total Pemasukan dari pesanan yang sudah lunas
@@ -31,7 +49,21 @@ export function calculateWalletSummary(orders = [], withdrawals = []) {
             o.orderType !== 'inquiry'
     );
 
-    const grossRevenue = paidOrders.reduce((sum, o) => sum + (Number(o.totalPrice) || 0), 0);
+    const nowMs = Date.now();
+    let grossRevenue = 0;
+    let settledRevenue = 0;
+    let pendingSettlement = 0;
+
+    paidOrders.forEach((o) => {
+        const price = Number(o.totalPrice) || 0;
+        grossRevenue += price;
+        const paidMs = getPaidTimestampMs(o);
+        if (!paidMs || nowMs - paidMs >= SETTLEMENT_HOLD_MS) {
+            settledRevenue += price;
+        } else {
+            pendingSettlement += price;
+        }
+    });
 
     // 2. Hitung penarikan
     const completedPayouts = withdrawals
@@ -42,10 +74,12 @@ export function calculateWalletSummary(orders = [], withdrawals = []) {
         .filter((w) => w.status === 'pending')
         .reduce((sum, w) => sum + (Number(w.amount) || 0), 0);
 
-    const availableBalance = Math.max(0, grossRevenue - completedPayouts - pendingPayouts);
+    const availableBalance = Math.max(0, settledRevenue - completedPayouts - pendingPayouts);
 
     return {
         grossRevenue,
+        settledRevenue,
+        pendingSettlement,
         availableBalance,
         pendingBalance: pendingPayouts,
         totalWithdrawn: completedPayouts,
@@ -113,7 +147,9 @@ export async function submitWithdrawalRequest(storeId, { amount, bankAccount, no
     const summary = calculateWalletSummary(orders, currentWithdrawals);
 
     if (numAmount > summary.availableBalance) {
-        throw new Error(`Saldo tersedia tidak mencukupi (Tersedia: Rp ${summary.availableBalance.toLocaleString('id-ID')})`);
+        throw new Error(
+            `Saldo siap tarik (Settlement H+1) tidak mencukupi (Tersedia: Rp ${summary.availableBalance.toLocaleString('id-ID')})`
+        );
     }
 
     const targetBank = bankAccount || store.bankAccount;
