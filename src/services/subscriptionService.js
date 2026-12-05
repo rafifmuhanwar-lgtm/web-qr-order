@@ -1,6 +1,7 @@
 import { getStore, updateStore } from './storeService';
 import { calculateWalletSummary } from './walletService';
 import { broadcastOrderChange } from './orderService';
+import { notifySubscriptionExtended } from './telegramService';
 
 export const MONTHLY_SUBSCRIPTION_FEE = 150000; // Rp 150.000 / bulan sesuai instruksi user
 
@@ -247,6 +248,12 @@ export async function extendStoreSubscription(storeId, monthsToAdd, paymentDetai
     });
 
     broadcastOrderChange({ storeId, action: 'subscription_updated' });
+
+    notifySubscriptionExtended({
+        storeName: store.name,
+        planLabel: `Paket ${monthsToAdd} Bulan`,
+        amount: paymentDetails.amount || (MONTHLY_SUBSCRIPTION_FEE * monthsToAdd),
+    });
 
     return {
         success: true,

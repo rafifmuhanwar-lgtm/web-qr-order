@@ -1,4 +1,5 @@
 import { supabase } from '../config/supabase';
+import { notifyQrisVerifiedManual } from './telegramService';
 import {
     generateDynamicQris,
     MASTER_QRIS_STATIC,
@@ -141,6 +142,12 @@ export async function confirmPayhookPayment(orderId, amountPaid) {
     } catch {
         // ignore
     }
+
+    notifyQrisVerifiedManual({
+        orderId,
+        customerName: order.customerName,
+        amount: amountPaid || order.totalPrice,
+    });
 
     return true;
 }

@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import webhookHandler from './api/payment/qris/webhook.js'
+import telegramNotifyHandler from './api/telegram/notify.js'
 
 function apiWebhookPlugin() {
   return {
@@ -9,7 +10,8 @@ function apiWebhookPlugin() {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const url = req.url || ''
-        if (url.startsWith('/api/payment/qris/webhook')) {
+        if (url.startsWith('/api/payment/qris/webhook') || url.startsWith('/api/telegram/notify')) {
+          const targetHandler = url.startsWith('/api/telegram/notify') ? telegramNotifyHandler : webhookHandler
           let body = ''
           req.on('data', (chunk) => {
             body += chunk
@@ -47,7 +49,7 @@ function apiWebhookPlugin() {
                 return res
               }
 
-              await webhookHandler(req, res)
+              await targetHandler(req, res)
             } catch (err) {
               console.error('Local Webhook Error:', err)
               if (!res.writableEnded) {

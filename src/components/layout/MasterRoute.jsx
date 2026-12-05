@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import Spinner from '../ui/Spinner';
 import { Lock, KeyRound, ArrowLeft, ShieldAlert, AlertCircle, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { notifyMasterPinLocked } from '../../services/telegramService';
 
 // Master Security Configuration
 const MASTER_PIN = '998877';
@@ -131,6 +132,7 @@ export default function MasterRoute({ children }) {
                 }
                 setErrorMsg('Terlalu banyak percobaan salah (5x). Portal dikunci selama 15 menit demi keamanan.');
                 toast.error('Portal dikunci selama 15 menit!');
+                notifyMasterPinLocked({ attempts: nextAttempts });
             } else {
                 const remaining = MAX_ATTEMPTS - nextAttempts;
                 setErrorMsg(`PIN Keamanan Salah! Sisa percobaan: ${remaining} kali.`);

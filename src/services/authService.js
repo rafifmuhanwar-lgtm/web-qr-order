@@ -1,5 +1,6 @@
 import { supabase } from '../config/supabase';
 import { fetchPlatformSettings } from './platformService';
+import { notifyNewMerchantRegistered } from './telegramService';
 
 export const loginWithGoogleIdToken = async (idToken) => {
     const { data, error } = await supabase.auth.signInWithIdToken({
@@ -58,6 +59,12 @@ export const ensureUserStore = async (user, defaultStoreName = 'Resto eMakan') =
                 logo: '',
             }
         ]);
+
+        notifyNewMerchantRegistered({
+            storeName: defaultStoreName,
+            email: user.email,
+            approvalStatus,
+        });
     }
 
     // 2. Cek apakah user profil sudah terdaftar

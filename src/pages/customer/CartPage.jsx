@@ -8,6 +8,7 @@ import { parseStoreConfig, calculateDistanceKm, calculateShippingFee } from '../
 import { validateCustomerName } from '../../utils/nameValidator';
 import { getPayhookConfig } from '../../services/payhookService';
 import { subscribeToPlatformSettings, DEFAULT_PLATFORM_SETTINGS, buildWhatsappLink } from '../../services/platformService';
+import { notifyPaymentProofUploaded } from '../../services/telegramService';
 import { generateDynamicQris, generateUniqueAmount, MASTER_QRIS_STATIC } from '../../utils/qrisUtils';
 import { playNotificationSound } from '../../utils/soundUtils';
 import { QRCodeSVG } from 'qrcode.react';
@@ -506,6 +507,14 @@ export default function CartPage() {
                 orderId: activeOrderId,
                 storeId,
                 type: 'proof_uploaded',
+            });
+
+            notifyPaymentProofUploaded({
+                orderId: activeOrderId,
+                storeId,
+                customerName: pendingOrderPayload?.customerName || customerName || 'Pelanggan',
+                amount: pendingOrderPayload?.payAmount || finalTotal,
+                proofUrl,
             });
 
             setProofSubmitted(true);

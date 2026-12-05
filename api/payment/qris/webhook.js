@@ -201,6 +201,35 @@ export default async function handler(req, res) {
             // non-blocking broadcast error
         }
 
+        // 8. Kirim Notifikasi Internal ke Bot Telegram (jika dikonfigurasi)
+        const tgToken = process.env.TELEGRAM_BOT_TOKEN;
+        const tgChatId = process.env.TELEGRAM_CHAT_ID;
+        if (tgToken && tgChatId) {
+            try {
+                const msg = [
+                    '💸 <b>PEMBAYARAN QRIS LUNAS (PAYHOOK)</b>',
+                    '',
+                    `• <b>Order ID:</b> <code>#${matchedOrder.id.slice(0, 8)}</code>`,
+                    `• <b>Pelanggan:</b> ${matchedOrder.customerName || 'Pelanggan'}`,
+                    `• <b>Nominal:</b> <b>Rp ${Number(amount).toLocaleString('id-ID')}</b>`,
+                    `• <b>Tipe:</b> ${matchedOrder.orderType || 'dine_in'}`,
+                ].join('\n');
+
+                await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        chat_id: tgChatId,
+                        text: msg,
+                        parse_mode: 'HTML',
+                        disable_web_page_preview: true,
+                    }),
+                });
+            } catch {
+                // non-blocking telegram error
+            }
+        }
+
         return res.status(200).json({
             success: true,
             status: 'verified',

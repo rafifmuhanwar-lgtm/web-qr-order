@@ -1,6 +1,7 @@
 import { getStore, updateStore } from './storeService';
 import { broadcastOrderChange } from './orderService';
 import { fetchPlatformSettings, getCachedPlatformSettings } from './platformService';
+import { notifyWithdrawalRequested } from './telegramService';
 
 export const POPULAR_BANKS = [
     { code: 'BCA', name: 'Bank Central Asia (BCA)', type: 'bank' },
@@ -185,6 +186,14 @@ export async function submitWithdrawalRequest(storeId, { amount, bankAccount, no
         type: 'withdrawal_request',
         withdrawalId: newWithdrawal.id,
         amount: numAmount,
+    });
+
+    notifyWithdrawalRequested({
+        storeName: store.name,
+        amount: numAmount,
+        bankName: targetBank.bankName,
+        accountNumber: targetBank.accountNumber,
+        accountHolder: targetBank.accountHolder,
     });
 
     return newWithdrawal;

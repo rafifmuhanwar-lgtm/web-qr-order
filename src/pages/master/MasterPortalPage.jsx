@@ -64,6 +64,7 @@ import {
     MONTHLY_SUBSCRIPTION_FEE,
 } from '../../services/subscriptionService';
 import { deleteStore, updateStore } from '../../services/storeService';
+import { sendTelegramNotification } from '../../services/telegramService';
 import {
     DEFAULT_PLATFORM_SETTINGS,
     fetchPlatformSettings,
@@ -106,6 +107,7 @@ export default function MasterPortalPage() {
     // Platform Global Settings
     const [platformSettings, setPlatformSettings] = useState(DEFAULT_PLATFORM_SETTINGS);
     const [savingPlatform, setSavingPlatform] = useState(false);
+    const [testingTelegram, setTestingTelegram] = useState(false);
     const [previewMaintenance, setPreviewMaintenance] = useState(false);
     const [previewAnnouncement, setPreviewAnnouncement] = useState(false);
     const [proofPreviewModal, setProofPreviewModal] = useState(null);
@@ -376,6 +378,35 @@ export default function MasterPortalPage() {
             } catch (err) {
                 toast.error(err.message || 'Gagal suspend toko', { id: toastId });
             }
+        }
+    };
+
+    const handleTestTelegram = async () => {
+        setTestingTelegram(true);
+        const toastId = toast.loading('Mengirim pesan uji coba ke Telegram...');
+        try {
+            const res = await sendTelegramNotification({
+                chatIdOverride: platformSettings.telegramChatId,
+                message: [
+                    '✅ <b>KONEKSI BOT TELEGRAM BERHASIL!</b>',
+                    '',
+                    'Bot internal <b>@eMakannotif_bot</b> siap menerima notifikasi real-time dari <b>emakan.biz.id</b>:',
+                    '• Pembayaran QRIS Lunas',
+                    '• Upload Bukti Transfer (+ Foto)',
+                    '• Pengajuan Penarikan Saldo',
+                    '• Merchant Baru Daftar & Langganan',
+                    '• Alert Keamanan Master Portal',
+                ].join('\n'),
+            });
+            if (res?.success) {
+                toast.success('Pesan test berhasil dikirim ke Telegram!', { id: toastId });
+            } else {
+                toast.error(res?.error || 'Gagal mengirim pesan Telegram', { id: toastId });
+            }
+        } catch (err) {
+            toast.error(err?.message || 'Gagal menghubungi endpoint Telegram', { id: toastId });
+        } finally {
+            setTestingTelegram(false);
         }
     };
 
@@ -2429,6 +2460,55 @@ export default function MasterPortalPage() {
                                         className="w-full px-3.5 py-2.5 rounded-xl border border-border text-xs text-slate-800 focus:outline-none focus:border-primary"
                                     />
                                 </div>
+                            </div>
+                        </div>
+
+                        {/* Section 5: Bot Telegram Internal (@eMakannotif_bot) */}
+                        <div className="bg-white border border-border rounded-2xl p-6 shadow-xs space-y-4">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
+                                <div className="flex items-center gap-2.5">
+                                    <div className="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 border border-sky-200 flex items-center justify-center">
+                                        <Send className="w-4 h-4" />
+                                    </div>
+                                    <div>
+                                        <h2 className="text-sm font-bold text-secondary">
+                                            Notifikasi Internal Bot Telegram (@eMakannotif_bot)
+                                        </h2>
+                                        <p className="text-xs text-slate-500">
+                                            Bot Token disimpan aman di Vercel Environment Variables (TELEGRAM_BOT_TOKEN)
+                                        </p>
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={handleTestTelegram}
+                                    disabled={testingTelegram}
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-60 self-start sm:self-auto"
+                                >
+                                    <Send className="w-3.5 h-3.5" />
+                                    <span>{testingTelegram ? 'Mengirim...' : 'Test Kirim Telegram'}</span>
+                                </button>
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <label className="block text-xs font-semibold text-slate-700">
+                                    Chat ID / Group ID Telegram Internal
+                                </label>
+                                <input
+                                    type="text"
+                                    value={platformSettings.telegramChatId || ''}
+                                    onChange={(e) =>
+                                        setPlatformSettings({
+                                            ...platformSettings,
+                                            telegramChatId: e.target.value.trim(),
+                                        })
+                                    }
+                                    placeholder="Contoh: 123456789 atau -1001234567890"
+                                    className="w-full px-3.5 py-2.5 rounded-xl border border-border text-xs font-mono text-slate-800 focus:outline-none focus:border-primary"
+                                />
+                                <p className="text-[11px] text-slate-500">
+                                    Bisa diisi di sini (lalu klik Simpan Pengaturan Platform) atau di Vercel Environment Variable <code>TELEGRAM_CHAT_ID</code>. Pastikan Anda sudah klik <b>/start</b> pada <code>@eMakannotif_bot</code>.
+                                </p>
                             </div>
                         </div>
 

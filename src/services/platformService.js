@@ -27,6 +27,7 @@ export const DEFAULT_PLATFORM_SETTINGS = {
     helpdeskEmail: 'noreply.emakanstudio@gmail.com',
     instagramUrl: 'https://instagram.com/emakan_',
     tiktokUrl: 'https://tiktok.com/@emakan_',
+    telegramChatId: '',
     updatedAt: null,
 };
 
