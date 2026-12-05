@@ -108,6 +108,7 @@ export default function MasterPortalPage() {
     const [platformSettings, setPlatformSettings] = useState(DEFAULT_PLATFORM_SETTINGS);
     const [savingPlatform, setSavingPlatform] = useState(false);
     const [testingTelegram, setTestingTelegram] = useState(false);
+    const [settingUpBot, setSettingUpBot] = useState(false);
     const [previewMaintenance, setPreviewMaintenance] = useState(false);
     const [previewAnnouncement, setPreviewAnnouncement] = useState(false);
     const [proofPreviewModal, setProofPreviewModal] = useState(null);
@@ -378,6 +379,31 @@ export default function MasterPortalPage() {
             } catch (err) {
                 toast.error(err.message || 'Gagal suspend toko', { id: toastId });
             }
+        }
+    };
+
+    const handleSetupTelegramCommands = async () => {
+        setSettingUpBot(true);
+        const toastId = toast.loading('Mendaftarkan webhook & menu command ke Telegram...');
+        try {
+            const res = await fetch('/api/telegram/webhook', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'setup',
+                    origin: window.location.origin,
+                }),
+            });
+            const data = await res.json();
+            if (data?.success) {
+                toast.success('Webhook & 14 command bot berhasil diaktifkan!', { id: toastId });
+            } else {
+                toast.error(data?.error || 'Gagal mendaftarkan command bot', { id: toastId });
+            }
+        } catch (err) {
+            toast.error(err?.message || 'Gagal menghubungi endpoint webhook', { id: toastId });
+        } finally {
+            setSettingUpBot(false);
         }
     };
 
@@ -2479,15 +2505,26 @@ export default function MasterPortalPage() {
                                         </p>
                                     </div>
                                 </div>
-                                <button
-                                    type="button"
-                                    onClick={handleTestTelegram}
-                                    disabled={testingTelegram}
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-60 self-start sm:self-auto"
-                                >
-                                    <Send className="w-3.5 h-3.5" />
-                                    <span>{testingTelegram ? 'Mengirim...' : 'Test Kirim Telegram'}</span>
-                                </button>
+                                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                                    <button
+                                        type="button"
+                                        onClick={handleSetupTelegramCommands}
+                                        disabled={settingUpBot}
+                                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-secondary border border-border text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
+                                    >
+                                        <Zap className="w-3.5 h-3.5 text-amber-500" />
+                                        <span>{settingUpBot ? 'Mengaktifkan...' : 'Aktifkan Command Bot'}</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={handleTestTelegram}
+                                        disabled={testingTelegram}
+                                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
+                                    >
+                                        <Send className="w-3.5 h-3.5" />
+                                        <span>{testingTelegram ? 'Mengirim...' : 'Test Kirim Telegram'}</span>
+                                    </button>
+                                </div>
                             </div>
 
                             <div className="space-y-1.5">
