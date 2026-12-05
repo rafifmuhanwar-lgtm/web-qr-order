@@ -116,6 +116,9 @@ export async function confirmPayhookPayment(orderId, amountPaid) {
         paymentStatus: 'paid',
         paymentMethod: 'qris',
     };
+    if (order.status === 'waiting_payment' || order.status === 'pending_verification' || !order.status) {
+        updatePayload.status = 'pending';
+    }
     if (updatedNotes) {
         updatePayload.notes = updatedNotes;
     }

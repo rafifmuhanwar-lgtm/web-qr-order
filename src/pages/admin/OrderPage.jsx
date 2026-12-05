@@ -75,15 +75,23 @@ export default function OrderPage() {
     }, [storeId]);
 
     const foodOrders = useMemo(() => {
-        return orders.filter((o) => {
-            // Abaikan chat pelanggan atau pertanyaan
-            if (o.orderType === 'customer_chat' || o.orderType === 'inquiry') return false;
-            // Abaikan pesanan yang dibatalkan atau masih draft menunggu pembayaran
-            if (o.status === 'cancelled' || o.status === 'waiting_payment') return false;
-            // Sistem Full QRIS: Hanya pesanan yang sudah lunas (paid) yang masuk ke kasir & dapur
-            if (o.paymentStatus !== 'paid') return false;
-            return true;
-        });
+        return orders
+            .filter((o) => {
+                // Abaikan chat pelanggan atau pertanyaan
+                if (o.orderType === 'customer_chat' || o.orderType === 'inquiry') return false;
+                // Abaikan pesanan yang dibatalkan atau masih draft menunggu pembayaran
+                if (o.status === 'cancelled' || o.status === 'waiting_payment') return false;
+                // Sistem Full QRIS: Hanya pesanan yang sudah lunas (paid) yang masuk ke kasir & dapur
+                if (o.paymentStatus !== 'paid') return false;
+                return true;
+            })
+            .map((o) => ({
+                ...o,
+                status:
+                    o.status === 'pending_verification' || o.status === 'waiting_payment'
+                        ? 'pending'
+                        : o.status,
+            }));
     }, [orders]);
 
     const filteredOrders = useMemo(() => {
