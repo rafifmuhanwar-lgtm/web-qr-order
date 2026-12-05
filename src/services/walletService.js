@@ -41,10 +41,11 @@ function getPaidTimestampMs(order) {
  * Hitung kalkulasi saldo Escrow dari pesanan dan penarikan (dengan aturan Settlement H+1 / 24 jam)
  */
 export function calculateWalletSummary(orders = [], withdrawals = []) {
-    // 1. Total Pemasukan dari pesanan yang sudah lunas
+    // 1. Total Pemasukan HANYA dari pesanan QRIS yang sudah lunas (uang Cash POS diterima langsung di laci kasir)
     const paidOrders = orders.filter(
         (o) =>
-            (o.paymentStatus === 'paid' || o.status === 'completed') &&
+            o.paymentStatus === 'paid' &&
+            o.paymentMethod !== 'cash' &&
             o.status !== 'cancelled' &&
             o.orderType !== 'customer_chat' &&
             o.orderType !== 'inquiry'

@@ -22,6 +22,7 @@ import {
     Wallet,
     Crown,
     AlertTriangle,
+    Calculator,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { getSubscriptionDetails } from '../../services/subscriptionService';
@@ -30,6 +31,7 @@ import { PlatformAnnouncementOverlay } from '../ui/PlatformBroadcastOverlay';
 
 const navItems = [
     { to: '/admin', icon: LayoutDashboard, label: 'Dashboard', end: true },
+    { to: '/admin/pos', icon: Calculator, label: 'Kasir (POS)' },
     { to: '/admin/wallet', icon: Wallet, label: 'Saldo & Penarikan' },
     { to: '/admin/subscription', icon: Crown, label: 'Langganan' },
     { to: '/admin/menu', icon: UtensilsCrossed, label: 'Menu' },
@@ -44,6 +46,7 @@ const navItems = [
 
 const pageNameMap = {
     '/admin': 'Dashboard Utama',
+    '/admin/pos': 'Kasir (POS)',
     '/admin/wallet': 'Saldo & Penarikan',
     '/admin/subscription': 'Langganan',
     '/admin/menu': 'Menu',

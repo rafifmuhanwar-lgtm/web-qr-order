@@ -17,6 +17,7 @@ const OrderStatusPage = lazy(() => import('./pages/customer/OrderStatusPage'));
 // Admin Pages (Lazy-loaded so customer QR load stays ultra-fast)
 const LoginPage = lazy(() => import('./pages/admin/LoginPage'));
 const DashboardPage = lazy(() => import('./pages/admin/DashboardPage'));
+const PosPage = lazy(() => import('./pages/admin/PosPage'));
 const WalletPage = lazy(() => import('./pages/admin/WalletPage'));
 const MenuManagePage = lazy(() => import('./pages/admin/MenuManagePage'));
 const CategoryPage = lazy(() => import('./pages/admin/CategoryPage'));
@@ -65,6 +66,7 @@ function AppRoutes() {
         }
       >
         <Route index element={<DashboardPage />} />
+        <Route path="pos" element={<PosPage />} />
         <Route path="wallet" element={<WalletPage />} />
         <Route path="menu" element={<MenuManagePage />} />
         <Route path="categories" element={<CategoryPage />} />

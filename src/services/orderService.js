@@ -42,6 +42,8 @@ export const createOrder = async (orderData) => {
         uniqueCode: orderData.uniqueCode || 0,
         baseAmount: orderData.baseTotal || orderData.totalPrice || 0,
         payAmount: orderData.payAmount || orderData.totalPrice || 0,
+        amountPaid: orderData.amountPaid || null,
+        changeAmount: orderData.changeAmount || 0,
         chats: [],
     };
 

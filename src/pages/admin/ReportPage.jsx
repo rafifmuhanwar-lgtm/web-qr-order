@@ -74,6 +74,14 @@ export default function ReportPage() {
         todayOrders.filter((o) => o.status !== 'cancelled').reduce((sum, o) => sum + (o.totalPrice || 0), 0),
         [todayOrders]
     );
+    const todayQrisRevenue = useMemo(() =>
+        todayOrders.filter((o) => o.status !== 'cancelled' && o.paymentMethod !== 'cash').reduce((sum, o) => sum + (o.totalPrice || 0), 0),
+        [todayOrders]
+    );
+    const todayCashRevenue = useMemo(() =>
+        todayOrders.filter((o) => o.status !== 'cancelled' && o.paymentMethod === 'cash').reduce((sum, o) => sum + (o.totalPrice || 0), 0),
+        [todayOrders]
+    );
     const todayCompleted = useMemo(() =>
         todayOrders.filter((o) => o.status === 'completed').length,
         [todayOrders]
@@ -227,6 +235,11 @@ export default function ReportPage() {
                     </div>
                     <p className="text-lg sm:text-2xl font-bold text-secondary truncate">{formatPrice(todayRevenue)}</p>
                     <p className="text-[10px] sm:text-xs text-slate-500">Pendapatan</p>
+                    {(todayQrisRevenue > 0 || todayCashRevenue > 0) && (
+                        <p className="text-[10px] text-slate-400 mt-1 truncate">
+                            QRIS: {formatPrice(todayQrisRevenue)} • Tunai: {formatPrice(todayCashRevenue)}
+                        </p>
+                    )}
                 </div>
                 <div className="bg-white rounded-xl border border-border p-3 sm:p-4 shadow-sm">
                     <div className="w-8 h-8 sm:w-10 sm:h-10 bg-purple-50 rounded-lg flex items-center justify-center mb-2">
