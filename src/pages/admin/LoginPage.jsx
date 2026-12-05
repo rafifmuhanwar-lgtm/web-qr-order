@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { loginWithGoogle, loginWithGoogleIdToken } from '../../services/authService';
+import BrandLockup from '../../components/ui/BrandLockup';
 import { ArrowLeft } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -108,13 +109,11 @@ export default function LoginPage() {
             <div className="w-full max-w-[380px] bg-white border border-neutral-200/90 rounded-2xl p-7 sm:p-8 shadow-xs">
                 {/* Brand & Heading */}
                 <div className="text-center mb-6">
-                    <img
-                        src="/logo.png"
-                        alt="eMakan"
-                        className="w-11 h-11 object-contain mx-auto mb-3.5"
-                    />
-                    <h1 className="text-xl font-bold tracking-tight text-neutral-900">
-                        Masuk ke eMakan
+                    <div className="flex justify-center mb-4">
+                        <BrandLockup size="md" />
+                    </div>
+                    <h1 className="text-lg font-bold tracking-tight text-neutral-900">
+                        Masuk ke Dashboard
                     </h1>
                     <p className="text-xs text-neutral-500 mt-1">
                         Gunakan akun Google Anda untuk melanjutkan

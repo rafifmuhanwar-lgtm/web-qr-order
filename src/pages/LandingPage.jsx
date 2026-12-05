@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import BrandLockup from '../components/ui/BrandLockup';
 import {
     subscribeToPlatformSettings,
     DEFAULT_PLATFORM_SETTINGS,
@@ -87,17 +88,10 @@ export default function LandingPage() {
                     
                     {/* Brand Logo */}
                     <div 
-                        className="flex items-center gap-2.5 cursor-pointer" 
+                        className="cursor-pointer" 
                         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
                     >
-                        <img 
-                            src="/logo.png" 
-                            alt="eMakan" 
-                            className="w-8 h-8 rounded-lg object-contain shadow-sm" 
-                        />
-                        <div>
-                            <span className="text-xl font-black tracking-tight text-[#171717]">eMakan</span>
-                        </div>
+                        <BrandLockup size="md" />
                     </div>
 
                     {/* Desktop Navigation */}
@@ -241,7 +235,7 @@ export default function LandingPage() {
                     {/* Switcher Header */}
                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-4 border-b border-neutral-100 gap-3">
                         <div className="flex items-center gap-2.5">
-                            <img src="/logo.png" alt="eMakan" className="w-8 h-8 rounded-lg shadow-xs" />
+                            <img src="/logo.png" alt="eMakan" className="w-8 h-8 object-contain" />
                             <div>
                                 <h3 className="font-bold text-sm text-[#171717]">Pratinjau Nyata Sistem eMakan</h3>
                                 <p className="text-[11px] text-neutral-500">Pilih mode untuk melihat alur kerja langsung</p>
@@ -619,7 +613,7 @@ export default function LandingPage() {
             {/* Bottom CTA Box */}
             <section className="py-16 px-4 sm:px-6">
                 <div className="max-w-5xl mx-auto bg-[#171717] text-white rounded-3xl p-8 sm:p-14 text-center shadow-xl">
-                    <img src="/logo.png" alt="eMakan" className="w-14 h-14 rounded-2xl mx-auto mb-4 shadow-lg shadow-black/40" />
+                    <BrandLockup size="lg" dark className="mx-auto mb-6 justify-center" />
                     <h2 className="text-2xl sm:text-4xl font-black mb-3">
                         Tingkatkan Penjualan Resto Anda Hari Ini
                     </h2>
@@ -639,10 +633,8 @@ export default function LandingPage() {
             {/* Footer */}
             <footer className="py-8 px-4 sm:px-6 bg-white border-t border-neutral-200/80 text-center text-xs text-neutral-400">
                 <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px]">
-                    <div className="flex items-center gap-2">
-                        <img src="/logo.png" alt="eMakan" className="w-5 h-5 rounded-md" />
-                        <span className="font-bold text-neutral-800">eMakan</span>
-                        <span>• Sistem Kasir, QR Meja & Delivery Online Restoran</span>
+                    <div className="flex items-center gap-2.5">
+                        <BrandLockup size="sm" />
                     </div>
                     <div className="flex flex-wrap items-center justify-center gap-3 text-neutral-500">
                         {waHelpdeskUrl && (

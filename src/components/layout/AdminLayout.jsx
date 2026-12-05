@@ -215,7 +215,7 @@ export default function AdminLayout() {
                         <Menu className="w-5 h-5 text-slate-700" />
                     </button>
                     <div className="flex items-center gap-2">
-                        <img src="/logo.png" className="w-7 h-7 object-contain rounded-lg" alt="eMakan" />
+                        <img src="/logo.png" className="w-7 h-7 object-contain" alt="e makan" />
                         <span className="font-bold text-secondary truncate max-w-[160px]">{storeName}</span>
                     </div>
                     <button
@@ -248,10 +248,10 @@ export default function AdminLayout() {
                 {/* Brand Header */}
                 <div className="flex items-start justify-between gap-2 p-5 border-b border-white/10 shrink-0">
                     <div className="flex items-start gap-3 min-w-0 flex-1">
-                        <img src="/logo.png" className="w-10 h-10 object-contain rounded-xl shadow-md shrink-0 mt-0.5" alt="eMakan" />
+                        <img src="/logo.png" className="w-10 h-10 object-contain shrink-0 mt-0.5" alt="e makan" />
                         <div className="min-w-0 flex-1">
                             <h1 className="text-white font-bold text-base leading-snug break-words whitespace-normal">{storeName}</h1>
-                            <p className="text-orange-400 font-semibold text-xs mt-0.5">eMakan POS</p>
+                            <p className="text-orange-400 font-semibold text-[10px] tracking-wider uppercase mt-0.5">e makan • RESTO &amp; MORE</p>
                         </div>
                     </div>
                     <button onClick={() => setSidebarOpen(false)} className="lg:hidden p-1 rounded-lg hover:bg-white/10 cursor-pointer shrink-0">
