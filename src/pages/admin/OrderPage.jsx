@@ -3,6 +3,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { subscribeToOrders, updateOrderStatus, updateOrderPayment } from '../../services/orderService';
 import { downloadReceiptPNG } from '../../utils/receiptGenerator';
 import { parseOrderDelivery, buildGoogleMapsRouteUrl } from '../../utils/deliveryUtils';
+import { playNotificationSound } from '../../utils/soundUtils';
 import {
     ClipboardList,
     Clock,
@@ -23,6 +24,9 @@ import {
     HeartHandshake,
     RefreshCw,
     Calculator,
+    Volume2,
+    VolumeX,
+    Monitor,
 } from 'lucide-react';
 import Badge from '../../components/ui/Badge';
 import Spinner from '../../components/ui/Spinner';
@@ -239,6 +243,31 @@ export default function OrderPage() {
     }, [cashModal]);
 
     const [manualRefreshing, setManualRefreshing] = useState(false);
+    const [alarmEnabled, setAlarmEnabled] = useState(() => {
+        try {
+            return localStorage.getItem('emakan_kitchen_alarm') === 'true';
+        } catch {
+            return false;
+        }
+    });
+    const [kitchenMode, setKitchenMode] = useState(false);
+
+    useEffect(() => {
+        try {
+            localStorage.setItem('emakan_kitchen_alarm', String(alarmEnabled));
+        } catch {
+            // ignore
+        }
+    }, [alarmEnabled]);
+
+    useEffect(() => {
+        if (!alarmEnabled || pendingCount === 0) return undefined;
+        playNotificationSound();
+        const timer = setInterval(() => {
+            playNotificationSound();
+        }, 6000);
+        return () => clearInterval(timer);
+    }, [alarmEnabled, pendingCount]);
 
     if (loading) return <Spinner />;
 
@@ -253,17 +282,52 @@ export default function OrderPage() {
                     </p>
                 </div>
 
-                <button
-                    onClick={() => {
-                        setManualRefreshing(true);
-                        setTimeout(() => setManualRefreshing(false), 500);
-                    }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 rounded-lg text-xs font-medium transition-colors cursor-pointer"
-                    title="Segarkan data pesanan"
-                >
-                    <RefreshCw className={`w-3.5 h-3.5 ${manualRefreshing ? 'animate-spin text-slate-900' : ''}`} />
-                    <span>Perbarui</span>
-                </button>
+                <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            const next = !alarmEnabled;
+                            setAlarmEnabled(next);
+                            if (next) playNotificationSound();
+                            toast.success(next ? 'Alarm Pesanan Baru AKTIF' : 'Alarm Pesanan Baru dimatikan');
+                        }}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                            alarmEnabled
+                                ? 'bg-orange-50 border-orange-300 text-orange-700'
+                                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                        }`}
+                        title="Bunyi pengingat otomatis jika ada pesanan baru menunggu proses"
+                    >
+                        {alarmEnabled ? <Volume2 className="w-3.5 h-3.5 animate-pulse" /> : <VolumeX className="w-3.5 h-3.5" />}
+                        <span>{alarmEnabled ? 'Alarm Aktif' : 'Alarm Mati'}</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => setKitchenMode((prev) => !prev)}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                            kitchenMode
+                                ? 'bg-slate-900 border-slate-900 text-white'
+                                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                        }`}
+                        title="Tampilan layar besar untuk staf dapur"
+                    >
+                        <Monitor className="w-3.5 h-3.5" />
+                        <span>Mode Dapur</span>
+                    </button>
+
+                    <button
+                        onClick={() => {
+                            setManualRefreshing(true);
+                            setTimeout(() => setManualRefreshing(false), 500);
+                        }}
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+                        title="Segarkan data pesanan"
+                    >
+                        <RefreshCw className={`w-3.5 h-3.5 ${manualRefreshing ? 'animate-spin text-slate-900' : ''}`} />
+                        <span>Perbarui</span>
+                    </button>
+                </div>
             </div>
 
             {/* Clean Status Filter Tabs */}
@@ -392,19 +456,19 @@ export default function OrderPage() {
 
                                     {/* Items List */}
                                     {hasItems ? (
-                                        <div className="space-y-1.5 text-xs text-slate-700">
-                                            {order.items.slice(0, 4).map((item, idx) => (
+                                        <div className={`space-y-1.5 text-slate-700 ${kitchenMode ? 'text-sm' : 'text-xs'}`}>
+                                            {(kitchenMode ? order.items : order.items.slice(0, 4)).map((item, idx) => (
                                                 <div key={idx} className="flex justify-between py-0.5">
-                                                    <span className="truncate pr-2">
-                                                        <span className="font-bold text-slate-900">{item.quantity}x</span> {item.name}
-                                                        {item.notes && <span className="text-amber-600 text-[11px] block">"{item.notes}"</span>}
+                                                    <span className={kitchenMode ? 'pr-2 font-semibold leading-snug' : 'truncate pr-2'}>
+                                                        <span className={`font-extrabold ${kitchenMode ? 'text-primary text-base' : 'text-slate-900'}`}>{item.quantity}x</span> {item.name}
+                                                        {item.notes && <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded text-[11px] font-semibold inline-block mt-0.5">"{item.notes}"</span>}
                                                     </span>
                                                     <span className="font-medium text-slate-600 shrink-0">
                                                         {formatPrice(item.price * item.quantity)}
                                                     </span>
                                                 </div>
                                             ))}
-                                            {order.items.length > 4 && (
+                                            {!kitchenMode && order.items.length > 4 && (
                                                 <p className="text-[11px] text-slate-400 italic pt-0.5">
                                                     +{order.items.length - 4} menu lainnya...
                                                 </p>

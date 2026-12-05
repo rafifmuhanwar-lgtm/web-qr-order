@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { Toaster } from 'react-hot-toast';
@@ -8,29 +9,29 @@ import ErrorBoundary from './components/ui/ErrorBoundary';
 import AdminLayout from './components/layout/AdminLayout';
 import CustomerLayout from './components/layout/CustomerLayout';
 
-// Customer Pages
+// Customer Pages (MenuPage kept eager for instant QR scan load)
 import MenuPage from './pages/customer/MenuPage';
-import CartPage from './pages/customer/CartPage';
-import OrderStatusPage from './pages/customer/OrderStatusPage';
+const CartPage = lazy(() => import('./pages/customer/CartPage'));
+const OrderStatusPage = lazy(() => import('./pages/customer/OrderStatusPage'));
 
-// Admin Pages
-import LoginPage from './pages/admin/LoginPage';
-import DashboardPage from './pages/admin/DashboardPage';
-import WalletPage from './pages/admin/WalletPage';
-import MenuManagePage from './pages/admin/MenuManagePage';
-import CategoryPage from './pages/admin/CategoryPage';
-import TablePage from './pages/admin/TablePage';
-import OnlineQrPage from './pages/admin/OnlineQrPage';
-import OrderPage from './pages/admin/OrderPage';
-import ChatManagePage from './pages/admin/ChatManagePage';
-import ReportPage from './pages/admin/ReportPage';
-import SettingsPage from './pages/admin/SettingsPage';
-import SubscriptionPage from './pages/admin/SubscriptionPage';
-import LandingPage from './pages/LandingPage';
+// Admin Pages (Lazy-loaded so customer QR load stays ultra-fast)
+const LoginPage = lazy(() => import('./pages/admin/LoginPage'));
+const DashboardPage = lazy(() => import('./pages/admin/DashboardPage'));
+const WalletPage = lazy(() => import('./pages/admin/WalletPage'));
+const MenuManagePage = lazy(() => import('./pages/admin/MenuManagePage'));
+const CategoryPage = lazy(() => import('./pages/admin/CategoryPage'));
+const TablePage = lazy(() => import('./pages/admin/TablePage'));
+const OnlineQrPage = lazy(() => import('./pages/admin/OnlineQrPage'));
+const OrderPage = lazy(() => import('./pages/admin/OrderPage'));
+const ChatManagePage = lazy(() => import('./pages/admin/ChatManagePage'));
+const ReportPage = lazy(() => import('./pages/admin/ReportPage'));
+const SettingsPage = lazy(() => import('./pages/admin/SettingsPage'));
+const SubscriptionPage = lazy(() => import('./pages/admin/SubscriptionPage'));
+const LandingPage = lazy(() => import('./pages/LandingPage'));
 
-// Master Superadmin Portal
-import MasterRoute from './components/layout/MasterRoute';
-import MasterPortalPage from './pages/master/MasterPortalPage';
+// Master Superadmin Portal (Lazy-loaded)
+const MasterRoute = lazy(() => import('./components/layout/MasterRoute'));
+const MasterPortalPage = lazy(() => import('./pages/master/MasterPortalPage'));
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
@@ -106,7 +107,9 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <ErrorBoundary>
-          <AppRoutes />
+          <Suspense fallback={<Spinner text="Memuat halaman..." />}>
+            <AppRoutes />
+          </Suspense>
         </ErrorBoundary>
         <Toaster
           position="top-center"

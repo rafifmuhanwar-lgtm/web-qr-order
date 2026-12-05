@@ -4,7 +4,7 @@ import { getMenusByStore } from '../../services/menuService';
 import { getCategoriesByStore } from '../../services/categoryService';
 import { getStore } from '../../services/storeService';
 import { applyThemeColor } from '../../utils/themeUtils';
-import { ShoppingCart, Plus, Minus, Search, StickyNote, ChefHat, ChevronRight, ArrowLeft, Clock, Store, MapPin, Phone, ExternalLink, Share2, X } from 'lucide-react';
+import { ShoppingCart, Plus, Minus, Search, StickyNote, ChefHat, ChevronRight, ArrowLeft, Clock, Store, MapPin, Phone, ExternalLink, Share2, X, Flame, Package } from 'lucide-react';
 import Spinner from '../../components/ui/Spinner';
 import toast from 'react-hot-toast';
 
@@ -32,6 +32,7 @@ export default function MenuPage() {
     const [welcomeMessage, setWelcomeMessage] = useState('');
     const [menuLayout, setMenuLayout] = useState('banner');
     const [categoryBanners, setCategoryBanners] = useState({});
+    const [menuMeta, setMenuMeta] = useState({});
     const [storeLocked, setStoreLocked] = useState(false);
     const [infoModalOpen, setInfoModalOpen] = useState(false);
 
@@ -39,6 +40,7 @@ export default function MenuPage() {
     const [detailModalMenu, setDetailModalMenu] = useState(null);
     const [detailQty, setDetailQty] = useState(1);
     const [detailNotes, setDetailNotes] = useState('');
+    const [selectedVariants, setSelectedVariants] = useState({}); // { [groupId]: [optionObj, ...] }
 
     useEffect(() => {
         const fetchData = async () => {
@@ -69,6 +71,7 @@ export default function MenuPage() {
                     setWelcomeMessage(storeData.welcomeMessage || '');
                     setMenuLayout(storeData.menuLayout || 'banner');
                     setCategoryBanners(storeData.categoryBanners || {});
+                    setMenuMeta(storeData.menuMeta || {});
                     if (
                         storeData.subscriptionStatus === 'expired' ||
                         storeData.subscriptionStatus === 'suspended' ||
@@ -118,40 +121,90 @@ export default function MenuPage() {
     };
 
     const getCartItem = (id) => cart.find((i) => i.id === id);
+    const getMenuTotalQty = (menuId) =>
+        cart.filter((i) => (i.menuId || i.id) === menuId).reduce((s, i) => s + i.quantity, 0);
 
     // Buka Modal Detail Makanan (Foto 1)
     const openDetailModal = (menu) => {
-        const cartItem = getCartItem(menu.id);
+        const meta = menuMeta[menu.id] || {};
+        const variants = Array.isArray(meta.variants) ? meta.variants : [];
+        const hasVariants = variants.length > 0;
+        const cartItem = !hasVariants ? getCartItem(menu.id) : null;
+
         setDetailModalMenu(menu);
         setDetailQty(cartItem ? cartItem.quantity : 1);
         setDetailNotes(cartItem?.notes || '');
+        setSelectedVariants({});
     };
+
+    const toggleVariantOption = (group, option) => {
+        setSelectedVariants((prev) => {
+            const current = prev[group.id] || [];
+            if (group.required) {
+                return { ...prev, [group.id]: [option] };
+            }
+            const exists = current.some((o) => o.id === option.id);
+            const nextList = exists
+                ? current.filter((o) => o.id !== option.id)
+                : [...current, option];
+            return { ...prev, [group.id]: nextList };
+        });
+    };
+
+    const detailVariantsExtra = useMemo(() => {
+        return Object.values(selectedVariants)
+            .flat()
+            .reduce((sum, o) => sum + (Number(o.price) || 0), 0);
+    }, [selectedVariants]);
 
     // Handler Tambah ke Keranjang dari Modal Detail Makanan
     const handleDetailAddToCart = () => {
         if (!detailModalMenu) return;
+        const meta = menuMeta[detailModalMenu.id] || {};
+        const variants = Array.isArray(meta.variants) ? meta.variants : [];
+
+        // Validasi varian wajib
+        for (const group of variants) {
+            if (group.required && (!selectedVariants[group.id] || selectedVariants[group.id].length === 0)) {
+                toast.error(`Silakan pilih ${group.name} terlebih dahulu`);
+                return;
+            }
+        }
+
+        const chosenOpts = Object.values(selectedVariants).flat();
+        const optIds = chosenOpts.map((o) => o.id).sort();
+        const itemId = optIds.length > 0 ? `${detailModalMenu.id}__${optIds.join('_')}` : detailModalMenu.id;
+        const variantSuffix = chosenOpts.length > 0 ? ` (${chosenOpts.map((o) => o.name).join(', ')})` : '';
+        const finalItemName = `${detailModalMenu.name}${variantSuffix}`;
+        const finalItemPrice = Number(detailModalMenu.price) + detailVariantsExtra;
+
         setCart((prev) => {
-            const existing = prev.find((i) => i.id === detailModalMenu.id);
+            const existing = prev.find((i) => i.id === itemId);
             if (existing) {
                 return prev.map((i) =>
-                    i.id === detailModalMenu.id
-                        ? { ...i, quantity: detailQty, notes: detailNotes }
+                    i.id === itemId
+                        ? {
+                              ...i,
+                              quantity: variants.length > 0 ? i.quantity + detailQty : detailQty,
+                              notes: detailNotes || i.notes,
+                          }
                         : i
                 );
             }
             return [
                 ...prev,
                 {
-                    id: detailModalMenu.id,
-                    name: detailModalMenu.name,
-                    price: detailModalMenu.price,
+                    id: itemId,
+                    menuId: detailModalMenu.id,
+                    name: finalItemName,
+                    price: finalItemPrice,
                     quantity: detailQty,
                     notes: detailNotes,
                     imageUrl: detailModalMenu.imageUrl,
                 },
             ];
         });
-        toast.success(`${detailModalMenu.name} (${detailQty}x) berhasil ditambahkan`);
+        toast.success(`${finalItemName} (${detailQty}x) berhasil ditambahkan`);
         setDetailModalMenu(null);
     };
 
@@ -478,7 +531,10 @@ export default function MenuPage() {
                         {/* Menu Grid (2 Kolom) */}
                         <div className="px-4 grid grid-cols-2 gap-3">
                             {filteredMenus.map((menu) => {
-                                const cartItem = getCartItem(menu.id);
+                                const meta = menuMeta[menu.id] || {};
+                                const hasVariants = Array.isArray(meta.variants) && meta.variants.length > 0;
+                                const cartItem = !hasVariants ? getCartItem(menu.id) : null;
+                                const totalMenuQty = getMenuTotalQty(menu.id);
                                 return (
                                     <div
                                         key={menu.id}
@@ -501,9 +557,21 @@ export default function MenuPage() {
                                                         <ChefHat className="w-10 h-10 text-slate-300" />
                                                     </div>
                                                 )}
-                                                {cartItem && (
+                                                <div className="absolute top-2 left-2 flex flex-col gap-1">
+                                                    {meta.isBestSeller && (
+                                                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-orange-500 text-white shadow-xs">
+                                                            <Flame className="w-2.5 h-2.5" /> Terlaris
+                                                        </span>
+                                                    )}
+                                                    {meta.isBundle && (
+                                                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-indigo-600 text-white shadow-xs">
+                                                            <Package className="w-2.5 h-2.5" /> Paket
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                {totalMenuQty > 0 && (
                                                     <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-primary text-white text-xs font-bold flex items-center justify-center shadow-lg">
-                                                        {cartItem.quantity}
+                                                        {totalMenuQty}
                                                     </div>
                                                 )}
                                             </div>
@@ -514,6 +582,11 @@ export default function MenuPage() {
                                                 <p className="text-primary font-black text-sm mt-0.5">
                                                     {formatPrice(menu.price)}
                                                 </p>
+                                                {meta.isBundle && meta.bundleItemsText && (
+                                                    <p className="text-[10px] text-indigo-700 font-medium mt-0.5 line-clamp-1">
+                                                        {meta.bundleItemsText}
+                                                    </p>
+                                                )}
                                                 {menu.description && (
                                                     <p className="text-slate-400 text-xs mt-1 line-clamp-2">
                                                         {menu.description}
@@ -547,7 +620,7 @@ export default function MenuPage() {
                                                     onClick={() => openDetailModal(menu)}
                                                     className="w-full py-2 rounded-xl bg-primary/10 text-primary text-xs font-bold hover:bg-primary hover:text-white transition-all cursor-pointer active:scale-98"
                                                 >
-                                                    + Tambah
+                                                    {hasVariants ? 'Pilih Varian' : '+ Tambah'}
                                                 </button>
                                             )}
                                         </div>
@@ -640,7 +713,7 @@ export default function MenuPage() {
                                 </div>
                                 <div className="text-right shrink-0">
                                     <span className="text-xl sm:text-2xl font-black text-primary">
-                                        {formatPrice(detailModalMenu.price)}
+                                        {formatPrice(Number(detailModalMenu.price) + detailVariantsExtra)}
                                     </span>
                                 </div>
                             </div>
@@ -650,11 +723,63 @@ export default function MenuPage() {
                                 <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-800 mb-1.5">
                                     Deskripsi & Komposisi
                                 </h4>
+                                {menuMeta[detailModalMenu.id]?.isBundle && menuMeta[detailModalMenu.id]?.bundleItemsText && (
+                                    <div className="mb-2 p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-800 font-semibold">
+                                        Paket Termasuk: {menuMeta[detailModalMenu.id].bundleItemsText}
+                                    </div>
+                                )}
                                 <p className="text-xs text-neutral-600 leading-relaxed">
                                     {detailModalMenu.description ||
                                         'Dibuat dengan bahan-bahan pilihan berkualitas, diolah secara higienis dan disajikan hangat langsung dari dapur.'}
                                 </p>
                             </div>
+
+                            {/* Varian & Topping */}
+                            {Array.isArray(menuMeta[detailModalMenu.id]?.variants) && menuMeta[detailModalMenu.id].variants.length > 0 && (
+                                <div className="pt-3 border-t border-neutral-100 space-y-3">
+                                    {menuMeta[detailModalMenu.id].variants.map((group) => {
+                                        const selectedList = selectedVariants[group.id] || [];
+                                        return (
+                                            <div key={group.id} className="space-y-1.5">
+                                                <div className="flex items-center justify-between">
+                                                    <span className="text-xs font-bold text-neutral-800">{group.name}</span>
+                                                    <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                                                        group.required
+                                                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                                            : 'bg-slate-100 text-slate-600'
+                                                    }`}>
+                                                        {group.required ? 'Wajib pilih 1' : 'Opsional'}
+                                                    </span>
+                                                </div>
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                                    {(group.options || []).map((opt) => {
+                                                        const isSelected = selectedList.some((o) => o.id === opt.id);
+                                                        return (
+                                                            <button
+                                                                key={opt.id}
+                                                                type="button"
+                                                                onClick={() => toggleVariantOption(group, opt)}
+                                                                className={`flex items-center justify-between px-3 py-2 rounded-xl border text-xs transition-all cursor-pointer ${
+                                                                    isSelected
+                                                                        ? 'border-primary bg-primary/10 text-primary font-bold'
+                                                                        : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
+                                                                }`}
+                                                            >
+                                                                <span className="truncate">{opt.name}</span>
+                                                                {Number(opt.price) > 0 && (
+                                                                    <span className="font-mono text-[11px] shrink-0 ml-2">
+                                                                        +{formatPrice(opt.price)}
+                                                                    </span>
+                                                                )}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
 
                             {/* Catatan Khusus Pesanan (Opsional) */}
                             <div className="pt-3 border-t border-neutral-100">
@@ -705,7 +830,7 @@ export default function MenuPage() {
                                 <ShoppingCart className="w-4 h-4 shrink-0" />
                                 <span>Pesan</span>
                                 <span className="opacity-70">•</span>
-                                <span>{formatPrice(detailModalMenu.price * detailQty)}</span>
+                                <span>{formatPrice((Number(detailModalMenu.price) + detailVariantsExtra) * detailQty)}</span>
                             </button>
                         </div>
                     </div>

@@ -67,6 +67,9 @@ export default function CartPage() {
 
     // Delivery & Coordinates State
     const [storeConfig, setStoreConfig] = useState(null);
+    const [storeVouchers, setStoreVouchers] = useState([]);
+    const [promoInput, setPromoInput] = useState('');
+    const [appliedVoucher, setAppliedVoucher] = useState(null);
     const [customerCoords, setCustomerCoords] = useState(null);
     const [courierTip, setCourierTip] = useState(0);
     const [customTipActive, setCustomTipActive] = useState(false);
@@ -83,6 +86,7 @@ export default function CartPage() {
                 if (store) {
                     const cfg = parseStoreConfig(store);
                     setStoreConfig(cfg);
+                    setStoreVouchers(Array.isArray(store.vouchers) ? store.vouchers : []);
                 }
             });
         }
@@ -120,11 +124,36 @@ export default function CartPage() {
 
     const platformFee = Math.max(0, Number(platformSettings?.platformFeePerOrder) || 0);
 
+    const discountAmount = useMemo(() => {
+        if (!appliedVoucher) return 0;
+        if (cartTotal < (Number(appliedVoucher.minOrder) || 0)) return 0;
+        if (appliedVoucher.type === 'percent') {
+            return Math.min(cartTotal, Math.round((cartTotal * Number(appliedVoucher.value)) / 100));
+        }
+        return Math.min(cartTotal, Number(appliedVoucher.value) || 0);
+    }, [appliedVoucher, cartTotal]);
+
     const finalTotal = useMemo(() => {
         const shipping = orderType === 'delivery' ? (shippingCalculation.fee || 0) : 0;
         const tip = orderType === 'delivery' ? (Number(courierTip) || 0) : 0;
-        return cartTotal + shipping + tip + platformFee;
-    }, [cartTotal, orderType, shippingCalculation.fee, courierTip, platformFee]);
+        return Math.max(0, cartTotal + shipping + tip + platformFee - discountAmount);
+    }, [cartTotal, orderType, shippingCalculation.fee, courierTip, platformFee, discountAmount]);
+
+    const handleApplyVoucher = () => {
+        const code = promoInput.trim().toUpperCase();
+        if (!code) return;
+        const found = storeVouchers.find((v) => v.code === code && v.active);
+        if (!found) {
+            toast.error('Kode promo tidak ditemukan atau sudah tidak aktif');
+            return;
+        }
+        if (cartTotal < (Number(found.minOrder) || 0)) {
+            toast.error(`Minimal belanja untuk kode ini adalah ${formatPrice(found.minOrder)}`);
+            return;
+        }
+        setAppliedVoucher(found);
+        toast.success(`Kode promo ${found.code} berhasil diterapkan!`);
+    };
 
     const formatPrice = (price) => {
         return new Intl.NumberFormat('id-ID', {
@@ -778,6 +807,50 @@ export default function CartPage() {
                         </>
                     )}
 
+                    {/* Kode Promo / Voucher (Jika warung memiliki voucher aktif) */}
+                    {storeVouchers.some((v) => v.active) && (
+                        <div className="bg-white rounded-2xl border border-border p-4 shadow-xs space-y-2">
+                            <label className="block text-xs font-bold text-secondary">Kode Promo / Voucher</label>
+                            {appliedVoucher ? (
+                                <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-xs">
+                                    <div>
+                                        <span className="font-mono font-bold text-emerald-800">{appliedVoucher.code}</span>
+                                        <span className="text-emerald-700 ml-2">
+                                            (-{formatPrice(discountAmount)})
+                                        </span>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setAppliedVoucher(null);
+                                            setPromoInput('');
+                                        }}
+                                        className="text-rose-600 font-semibold hover:underline cursor-pointer"
+                                    >
+                                        Hapus
+                                    </button>
+                                </div>
+                            ) : (
+                                <div className="flex gap-2">
+                                    <input
+                                        type="text"
+                                        placeholder="Masukkan kode promo..."
+                                        value={promoInput}
+                                        onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                                        className="flex-1 px-3 py-2 rounded-xl border border-border text-xs font-mono uppercase outline-none focus:border-primary"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={handleApplyVoucher}
+                                        className="px-4 py-2 rounded-xl bg-secondary hover:bg-slate-800 text-white text-xs font-bold cursor-pointer shrink-0"
+                                    >
+                                        Pakai
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
                     {/* Ringkasan Total Pesanan */}
                     <div className="bg-white rounded-2xl border border-border p-4 shadow-xs space-y-2 text-xs">
                         <div className="flex justify-between text-slate-500">
@@ -802,6 +875,12 @@ export default function CartPage() {
                             <div className="flex justify-between text-slate-500 items-center">
                                 <span>Biaya Layanan Platform</span>
                                 <span className="text-slate-700 font-semibold">{formatPrice(platformFee)}</span>
+                            </div>
+                        )}
+                        {discountAmount > 0 && appliedVoucher && (
+                            <div className="flex justify-between text-emerald-700 items-center font-semibold">
+                                <span>Diskon Voucher ({appliedVoucher.code})</span>
+                                <span>-{formatPrice(discountAmount)}</span>
                             </div>
                         )}
                         <div className="border-t border-border pt-2 flex justify-between font-bold text-sm text-secondary">

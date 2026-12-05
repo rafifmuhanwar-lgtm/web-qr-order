@@ -4,7 +4,7 @@ import { THEME_COLORS, COLOR_OPTIONS, applyThemeColor } from '../../utils/themeU
 import { parseStoreConfig } from '../../utils/deliveryUtils';
 import { getStore, updateStore } from '../../services/storeService';
 import { uploadMenuImage } from '../../services/menuService';
-import { Store, Palette, Save, Check, Pipette, MessageSquare, Receipt, Upload, Bike, MapPin, Phone, Layers, LayoutGrid, Sparkles, Clock, ImageIcon } from 'lucide-react';
+import { Store, Palette, Save, Check, Pipette, MessageSquare, Receipt, Upload, Bike, MapPin, Phone, Layers, LayoutGrid, Sparkles, Clock, ImageIcon, Tag, Trash2, Plus } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import Spinner from '../../components/ui/Spinner';
@@ -43,6 +43,11 @@ export default function SettingsPage() {
     const [open24Hours, setOpen24Hours] = useState(true);
     const [openTime, setOpenTime] = useState('08:00');
     const [closeTime, setCloseTime] = useState('22:00');
+    const [vouchers, setVouchers] = useState([]);
+    const [newVoucherCode, setNewVoucherCode] = useState('');
+    const [newVoucherType, setNewVoucherType] = useState('fixed'); // fixed | percent
+    const [newVoucherValue, setNewVoucherValue] = useState('');
+    const [newVoucherMinOrder, setNewVoucherMinOrder] = useState('');
 
     useEffect(() => {
         const fetchStore = async () => {
@@ -57,6 +62,7 @@ export default function SettingsPage() {
                     setWelcomeMessage(data.welcomeMessage || '');
                     setReceiptFooter(data.receiptFooter || '');
                     setMenuLayout(data.menuLayout || 'banner');
+                    setVouchers(Array.isArray(data.vouchers) ? data.vouchers : []);
 
                     if (data.operationalHours) {
                         setOpen24Hours(data.operationalHours.open24 ?? true);
@@ -148,6 +154,47 @@ export default function SettingsPage() {
         }
     };
 
+    const handleAddVoucher = () => {
+        const cleanCode = newVoucherCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+        const val = Math.max(0, Number(newVoucherValue) || 0);
+        const minOrd = Math.max(0, Number(newVoucherMinOrder) || 0);
+        if (!cleanCode || val <= 0) {
+            toast.error('Kode promo & nominal/persen diskon wajib diisi');
+            return;
+        }
+        if (newVoucherType === 'percent' && val > 100) {
+            toast.error('Diskon persen maksimal 100%');
+            return;
+        }
+        if (vouchers.some((v) => v.code === cleanCode)) {
+            toast.error('Kode promo sudah ada');
+            return;
+        }
+        setVouchers((prev) => [
+            ...prev,
+            {
+                id: `vc_${Date.now()}`,
+                code: cleanCode,
+                type: newVoucherType,
+                value: val,
+                minOrder: minOrd,
+                active: true,
+            },
+        ]);
+        setNewVoucherCode('');
+        setNewVoucherValue('');
+        setNewVoucherMinOrder('');
+        toast.success(`Voucher ${cleanCode} ditambahkan (klik Simpan Pengaturan)`);
+    };
+
+    const handleToggleVoucher = (id) => {
+        setVouchers((prev) => prev.map((v) => (v.id === id ? { ...v, active: !v.active } : v)));
+    };
+
+    const handleDeleteVoucher = (id) => {
+        setVouchers((prev) => prev.filter((v) => v.id !== id));
+    };
+
     const handleSave = async () => {
         setSaving(true);
         try {
@@ -173,6 +220,7 @@ export default function SettingsPage() {
                 menuLayout,
                 bannerUrl,
                 operationalHours,
+                vouchers,
             };
 
             await updateStore(storeId, {
@@ -181,6 +229,7 @@ export default function SettingsPage() {
                 logoUrl,
                 bannerUrl,
                 operationalHours,
+                vouchers,
                 themeColor,
                 customColor: themeColor === 'custom' ? customColor : null,
                 welcomeMessage,
@@ -706,6 +755,105 @@ export default function SettingsPage() {
                         </div>
                     </button>
                 </div>
+            </div>
+
+            {/* Voucher & Kode Promo Warung */}
+            <div className="bg-white rounded-2xl border border-border p-5 shadow-sm space-y-4">
+                <div className="flex items-center gap-2 mb-1">
+                    <Tag className="w-5 h-5 text-primary" />
+                    <div>
+                        <h2 className="font-bold text-secondary">Voucher & Kode Promo Warung</h2>
+                        <p className="text-xs text-slate-400">Buat kode diskon yang bisa dipakai pelanggan saat checkout QRIS</p>
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                    <input
+                        type="text"
+                        placeholder="Kode (misal: MAKAN10)"
+                        value={newVoucherCode}
+                        onChange={(e) => setNewVoucherCode(e.target.value.toUpperCase())}
+                        className="px-3 py-2 rounded-lg border border-border bg-white text-xs font-mono font-bold uppercase outline-none focus:border-primary"
+                    />
+                    <select
+                        value={newVoucherType}
+                        onChange={(e) => setNewVoucherType(e.target.value)}
+                        className="px-3 py-2 rounded-lg border border-border bg-white text-xs font-semibold outline-none focus:border-primary"
+                    >
+                        <option value="fixed">Potongan Rp (Nominal)</option>
+                        <option value="percent">Diskon % (Persen)</option>
+                    </select>
+                    <input
+                        type="number"
+                        min={1}
+                        placeholder={newVoucherType === 'percent' ? 'Persen (1-100)' : 'Nominal Rp (misal: 5000)'}
+                        value={newVoucherValue}
+                        onChange={(e) => setNewVoucherValue(e.target.value)}
+                        className="px-3 py-2 rounded-lg border border-border bg-white text-xs font-mono outline-none focus:border-primary"
+                    />
+                    <div className="flex gap-2">
+                        <input
+                            type="number"
+                            min={0}
+                            placeholder="Min. Belanja Rp"
+                            value={newVoucherMinOrder}
+                            onChange={(e) => setNewVoucherMinOrder(e.target.value)}
+                            className="w-full px-3 py-2 rounded-lg border border-border bg-white text-xs font-mono outline-none focus:border-primary"
+                        />
+                        <button
+                            type="button"
+                            onClick={handleAddVoucher}
+                            className="px-3 py-2 rounded-lg bg-secondary hover:bg-slate-800 text-white text-xs font-bold shrink-0 cursor-pointer flex items-center gap-1"
+                        >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Buat</span>
+                        </button>
+                    </div>
+                </div>
+
+                {vouchers.length > 0 && (
+                    <div className="divide-y divide-slate-100 border border-border rounded-xl overflow-hidden">
+                        {vouchers.map((v) => (
+                            <div key={v.id} className="flex items-center justify-between gap-3 px-4 py-3 bg-white text-xs">
+                                <div className="min-w-0">
+                                    <div className="flex items-center gap-2">
+                                        <span className="font-mono font-bold text-secondary bg-slate-100 px-2 py-0.5 rounded">
+                                            {v.code}
+                                        </span>
+                                        <span className="font-bold text-emerald-700">
+                                            {v.type === 'percent'
+                                                ? `Diskon ${v.value}%`
+                                                : `Potongan Rp ${Number(v.value).toLocaleString('id-ID')}`}
+                                        </span>
+                                    </div>
+                                    <p className="text-[11px] text-slate-400 mt-0.5">
+                                        Min. belanja: Rp {Number(v.minOrder || 0).toLocaleString('id-ID')}
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                    <button
+                                        type="button"
+                                        onClick={() => handleToggleVoucher(v.id)}
+                                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                                            v.active
+                                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                                : 'bg-slate-100 text-slate-500 border border-slate-200'
+                                        }`}
+                                    >
+                                        {v.active ? 'Aktif' : 'Nonaktif'}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleDeleteVoucher(v.id)}
+                                        className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
+                                    >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
             </div>
 
             {/* Save Button */}
