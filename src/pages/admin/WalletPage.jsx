@@ -256,7 +256,7 @@ export default function WalletPage() {
             </div>
 
             {/* 2. Top Financial KPI Cards (Clean White Theme, matching Report & Dashboard) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
                 {/* Saldo Tersedia */}
                 <div className="bg-white rounded-2xl border border-border p-5 shadow-xs flex flex-col justify-between">
                     <div className="flex items-center justify-between mb-3">
@@ -273,7 +273,27 @@ export default function WalletPage() {
                         </p>
                         <p className="text-xs text-emerald-600 font-medium mt-1.5 flex items-center gap-1">
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Dapat dicairkan ke rekening</span>
+                            <span>Settled H+1 (siap cair)</span>
+                        </p>
+                    </div>
+                </div>
+
+                {/* Saldo Settlement H+1 */}
+                <div className="bg-white rounded-2xl border border-border p-5 shadow-xs flex flex-col justify-between">
+                    <div className="flex items-center justify-between mb-3">
+                        <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                            Saldo Settlement
+                        </span>
+                        <div className="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center">
+                            <Clock className="w-4 h-4" />
+                        </div>
+                    </div>
+                    <div>
+                        <p className="text-2xl sm:text-3xl font-extrabold text-secondary font-mono tracking-tight">
+                            {formatPrice(walletData?.pendingSettlement || 0)}
+                        </p>
+                        <p className="text-xs text-orange-600 font-medium mt-1.5 flex items-center gap-1">
+                            <span>Proses kliring H+1 (24 jam)</span>
                         </p>
                     </div>
                 </div>
