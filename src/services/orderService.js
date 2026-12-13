@@ -1,5 +1,6 @@
 import { supabase } from '../config/supabase';
 import { broadcastChatMessage } from './chatService';
+import { triggerStorePushNotification } from './fcmService';
 
 const COLLECTION = 'orders';
 
@@ -248,7 +249,7 @@ export const sendOrderChatMessage = async (orderId, currentNotes, message) => {
     // 1. Fetch latest notes from DB to guarantee real-time consistency
     const { data: latestOrder } = await supabase
         .from(COLLECTION)
-        .select('notes')
+        .select('storeId, notes')
         .eq('id', orderId)
         .single();
 
@@ -280,8 +281,18 @@ export const sendOrderChatMessage = async (orderId, currentNotes, message) => {
 
     if (error) throw error;
 
-    broadcastChatMessage({ orderId, newChat: chats[chats.length - 1], chats });
+    const newChat = chats[chats.length - 1];
+    broadcastChatMessage({ orderId, newChat, chats });
     broadcastOrderChange({ orderId, chatUpdated: true });
+
+    if (message.sender !== 'resto' && message.sender !== 'admin' && latestOrder?.storeId) {
+        triggerStorePushNotification({
+            storeId: latestOrder.storeId,
+            title: '💬 Live Chat Pelanggan Baru',
+            body: `${newChat.senderName}: ${message.text}`,
+            url: '/admin/chats',
+        });
+    }
 
     return chats;
 };

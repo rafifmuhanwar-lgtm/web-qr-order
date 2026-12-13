@@ -1,4 +1,5 @@
 import { supabase } from '../config/supabase';
+import { triggerStorePushNotification } from './fcmService';
 
 // 6 Jam dalam Milidetik (6 * 60 * 60 * 1000)
 export const CHAT_TTL_MS = 6 * 60 * 60 * 1000;
@@ -140,7 +141,7 @@ export async function sendChatMessage(orderId, currentNotes, message) {
     // 1. Ambil notes termutakhir dari database
     const { data: latestOrder } = await supabase
         .from('orders')
-        .select('notes')
+        .select('storeId, notes')
         .eq('id', orderId)
         .single();
 
@@ -189,6 +190,15 @@ export async function sendChatMessage(orderId, currentNotes, message) {
         });
     } catch {
         // non-blocking
+    }
+
+    if (message.sender !== 'resto' && message.sender !== 'admin' && latestOrder?.storeId) {
+        triggerStorePushNotification({
+            storeId: latestOrder.storeId,
+            title: '💬 Live Chat Pelanggan Baru',
+            body: `${newChat.senderName}: ${message.text}`,
+            url: '/admin/chats',
+        });
     }
 
     return chats;
