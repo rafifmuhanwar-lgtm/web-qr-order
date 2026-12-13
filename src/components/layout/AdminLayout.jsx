@@ -31,7 +31,7 @@ import { getSubscriptionDetails } from '../../services/subscriptionService';
 import { subscribeToPlatformSettings, DEFAULT_PLATFORM_SETTINGS } from '../../services/platformService';
 import { PlatformAnnouncementOverlay } from '../ui/PlatformBroadcastOverlay';
 import PwaInstallPrompt from '../ui/PwaInstallPrompt';
-import { isPushSupported, registerAdminFcmToken, subscribeForegroundFcm, triggerStorePushNotification } from '../../services/fcmService';
+import { isPushSupported, registerAdminFcmToken, unregisterAdminFcmToken, subscribeForegroundFcm, triggerStorePushNotification } from '../../services/fcmService';
 
 const navItems = [
     { to: '/admin', icon: LayoutDashboard, label: 'Dashboard', end: true },
@@ -80,15 +80,22 @@ export default function AdminLayout() {
         typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
     );
     const [enablingPush, setEnablingPush] = useState(false);
+    const [pushDisabledLocal, setPushDisabledLocal] = useState(() => {
+        try {
+            return localStorage.getItem('emakan_fcm_disabled') === '1';
+        } catch {
+            return false;
+        }
+    });
 
     useEffect(() => {
         return subscribeToPlatformSettings(setPlatformSettings);
     }, []);
     const { user, userData, storeData, storeId } = useAuth();
 
-    // Auto-sync FCM token silently if permission already granted
+    // Auto-sync FCM token silently if permission already granted and not opted out locally
     useEffect(() => {
-        if (!storeId || !isPushSupported() || Notification.permission !== 'granted') return undefined;
+        if (!storeId || !isPushSupported() || Notification.permission !== 'granted' || pushDisabledLocal) return undefined;
         registerAdminFcmToken(storeId, false).catch(() => {});
 
         let cleanup = () => {};
@@ -125,13 +132,19 @@ export default function AdminLayout() {
         });
 
         return () => cleanup();
-    }, [storeId, pushStatus]);
+    }, [storeId, pushStatus, pushDisabledLocal]);
 
     const handleEnablePush = async () => {
         if (!storeId || enablingPush) return;
         setEnablingPush(true);
         const toastId = toast.loading('Mengaktifkan Notifikasi Push...');
         try {
+            try {
+                localStorage.removeItem('emakan_fcm_disabled');
+            } catch {
+                // ignore
+            }
+            setPushDisabledLocal(false);
             const token = await registerAdminFcmToken(storeId, true);
             setPushStatus(Notification.permission);
             if (token) {
@@ -152,6 +165,26 @@ export default function AdminLayout() {
         } catch (err) {
             setPushStatus(Notification.permission);
             toast.error(err?.message || 'Gagal mengaktifkan notifikasi', { id: toastId });
+        } finally {
+            setEnablingPush(false);
+        }
+    };
+
+    const handleDisablePush = async () => {
+        if (!storeId || enablingPush) return;
+        setEnablingPush(true);
+        const toastId = toast.loading('Menonaktifkan Notifikasi di HP ini...');
+        try {
+            await unregisterAdminFcmToken(storeId);
+            try {
+                localStorage.setItem('emakan_fcm_disabled', '1');
+            } catch {
+                // ignore
+            }
+            setPushDisabledLocal(true);
+            toast.success('Notifikasi Push dimatikan untuk perangkat ini', { id: toastId });
+        } catch {
+            toast.error('Gagal menonaktifkan notifikasi', { id: toastId });
         } finally {
             setEnablingPush(false);
         }
@@ -456,25 +489,37 @@ export default function AdminLayout() {
                         <p className="text-slate-400 text-[10px]">Administrator</p>
                     </div>
                     {isPushSupported() && (
-                        <button
-                            type="button"
-                            onClick={handleEnablePush}
-                            disabled={enablingPush}
-                            className={`flex items-center gap-2 w-full px-3 py-2 mb-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-                                pushStatus === 'granted'
-                                    ? 'text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-500/20'
-                                    : 'text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border-sky-500/20'
-                            }`}
-                        >
-                            <Bell className="w-3.5 h-3.5 shrink-0" />
-                            <span>
-                                {enablingPush
-                                    ? 'Mengaktifkan...'
-                                    : pushStatus === 'granted'
-                                    ? 'Notif Push Aktif (Test)'
-                                    : 'Aktifkan Notif Push'}
-                            </span>
-                        </button>
+                        <div className="mb-2 space-y-1.5">
+                            <button
+                                type="button"
+                                onClick={handleEnablePush}
+                                disabled={enablingPush}
+                                className={`flex items-center gap-2 w-full px-3 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                                    pushStatus === 'granted' && !pushDisabledLocal
+                                        ? 'text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-500/20'
+                                        : 'text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border-sky-500/20'
+                                }`}
+                            >
+                                <Bell className="w-3.5 h-3.5 shrink-0" />
+                                <span>
+                                    {enablingPush
+                                        ? 'Memproses...'
+                                        : pushStatus === 'granted' && !pushDisabledLocal
+                                        ? 'Notif Push Aktif (Test)'
+                                        : 'Aktifkan Notif Push'}
+                                </span>
+                            </button>
+                            {pushStatus === 'granted' && !pushDisabledLocal && (
+                                <button
+                                    type="button"
+                                    onClick={handleDisablePush}
+                                    disabled={enablingPush}
+                                    className="flex items-center justify-center w-full px-2.5 py-1 rounded-lg text-[10px] font-medium text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                                >
+                                    Matikan Notif di HP Ini
+                                </button>
+                            )}
+                        </div>
                     )}
                     {storeData?.staffModeEnabled && storeData?.ownerPin && ownerUnlocked && (
                         <button

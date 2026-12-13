@@ -77,6 +77,20 @@ export const createOrder = async (orderData) => {
         order: result,
     });
 
+    if (corePayload.storeId && corePayload.paymentMethod !== 'qris' && corePayload.paymentStatus !== 'paid') {
+        const channelLabel = corePayload.tableNumber
+            ? `Meja #${corePayload.tableNumber}`
+            : corePayload.orderType === 'delivery'
+            ? 'Delivery'
+            : 'Take Away';
+        triggerStorePushNotification({
+            storeId: corePayload.storeId,
+            title: `🧾 Pesanan Tunai Baru (${channelLabel})`,
+            body: `${corePayload.customerName || 'Pelanggan'} • Rp ${Number(corePayload.totalPrice || 0).toLocaleString('id-ID')}`,
+            url: '/admin/orders',
+        });
+    }
+
     return result.id;
 };
 

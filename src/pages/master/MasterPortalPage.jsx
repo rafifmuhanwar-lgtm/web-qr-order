@@ -65,6 +65,7 @@ import {
 } from '../../services/subscriptionService';
 import { deleteStore, updateStore } from '../../services/storeService';
 import { sendTelegramNotification } from '../../services/telegramService';
+import { triggerBroadcastPushNotification, triggerStorePushNotification } from '../../services/fcmService';
 import {
     DEFAULT_PLATFORM_SETTINGS,
     fetchPlatformSettings,
@@ -442,6 +443,13 @@ export default function MasterPortalPage() {
         try {
             const saved = await savePlatformSettings(platformSettings);
             setPlatformSettings(saved);
+            if (saved?.announcementActive) {
+                triggerBroadcastPushNotification({
+                    title: `📢 ${saved.announcementTitle || 'Pengumuman e makan'}`,
+                    body: String(saved.announcementMessage || 'Ada pengumuman penting dari Master Admin.').slice(0, 160),
+                    url: '/admin',
+                });
+            }
             toast.success('Pengaturan platform berhasil disimpan & disinkronkan!', { id: toastId });
         } catch (err) {
             toast.error(err.message || 'Gagal menyimpan pengaturan platform', { id: toastId });
@@ -454,6 +462,12 @@ export default function MasterPortalPage() {
         const toastId = toast.loading(`Menyetujui merchant "${storeName || 'Toko'}"...`);
         try {
             await updateStore(storeId, { approvalStatus: 'approved' });
+            triggerStorePushNotification({
+                storeId,
+                title: '✅ Pendaftaran Toko Disetujui!',
+                body: `Selamat! Toko "${storeName || 'Anda'}" kini aktif dan siap menerima pesanan.`,
+                url: '/admin',
+            });
             toast.success(`Merchant "${storeName}" disetujui & aktif!`, { id: toastId });
             await fetchAllData();
         } catch (err) {

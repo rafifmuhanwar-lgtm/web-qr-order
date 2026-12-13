@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { sendStoreFcmPush } from '../fcm/send.js';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://swzbcxyaaqcmlqwbagbz.supabase.co';
 const SUPABASE_KEY =
@@ -411,6 +412,19 @@ export default async function handler(req, res) {
                         });
                     } catch {
                         // ignore
+                    }
+
+                    if (found.storeId) {
+                        try {
+                            await sendStoreFcmPush({
+                                storeId: found.storeId,
+                                title: '🔔 Pesanan QRIS Lunas (Terverifikasi)',
+                                body: `${found.customerName || 'Pelanggan'} • ${rp(found.totalPrice)}`,
+                                url: '/admin/orders',
+                            });
+                        } catch {
+                            // non-blocking FCM error
+                        }
                     }
 
                     await sendTelegramReply(

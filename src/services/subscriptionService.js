@@ -2,6 +2,7 @@ import { getStore, updateStore } from './storeService';
 import { calculateWalletSummary } from './walletService';
 import { broadcastOrderChange } from './orderService';
 import { notifySubscriptionExtended } from './telegramService';
+import { triggerStorePushNotification } from './fcmService';
 
 export const MONTHLY_SUBSCRIPTION_FEE = 150000; // Rp 150.000 / bulan sesuai instruksi user
 
@@ -255,6 +256,13 @@ export async function extendStoreSubscription(storeId, monthsToAdd, paymentDetai
         amount: paymentDetails.amount || (MONTHLY_SUBSCRIPTION_FEE * monthsToAdd),
     });
 
+    triggerStorePushNotification({
+        storeId,
+        title: '👑 Langganan Toko Aktif / Diperpanjang',
+        body: `Paket ${monthsToAdd} Bulan aktif hingga ${newExpiry.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}.`,
+        url: '/admin/subscription',
+    });
+
     return {
         success: true,
         newExpiry: newExpiry.toISOString(),
@@ -300,6 +308,13 @@ export async function extendStoreDays(storeId, daysToAdd = 14, paymentDetails = 
     });
 
     broadcastOrderChange({ storeId, action: 'subscription_updated' });
+
+    triggerStorePushNotification({
+        storeId,
+        title: '👑 Masa Aktif Toko Ditambah',
+        body: `Ekstra +${daysToAdd} hari aktif hingga ${newExpiry.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}.`,
+        url: '/admin/subscription',
+    });
 
     return {
         success: true,

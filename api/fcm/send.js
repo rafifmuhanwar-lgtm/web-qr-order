@@ -56,7 +56,7 @@ async function getGoogleAccessToken(clientEmail, rawPrivateKey) {
     return tokenJson.access_token;
 }
 
-export async function sendStoreFcmPush({ storeId, tokens: explicitTokens, title, body, url = '/admin/orders' }) {
+export async function sendStoreFcmPush({ storeId, tokens: explicitTokens, broadcastAll = false, title, body, url = '/admin/orders' }) {
     const projectId = process.env.FIREBASE_PROJECT_ID;
     const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
     const privateKey = process.env.FIREBASE_PRIVATE_KEY;
@@ -68,8 +68,28 @@ export async function sendStoreFcmPush({ storeId, tokens: explicitTokens, title,
     let tokens = Array.isArray(explicitTokens) ? explicitTokens : [];
     let storeRow = null;
     let storeExtra = {};
+    const broadcastStores = [];
 
-    if (tokens.length === 0 && storeId) {
+    if (broadcastAll) {
+        const { data: allStores } = await supabase.from('stores').select('id, address');
+        const tokenSet = new Set();
+        (allStores || []).forEach((s) => {
+            if (s?.address && typeof s.address === 'string' && s.address.startsWith('{')) {
+                try {
+                    const parsed = JSON.parse(s.address);
+                    if (Array.isArray(parsed.fcmTokens) && parsed.fcmTokens.length > 0) {
+                        broadcastStores.push({ id: s.id, extra: parsed });
+                        parsed.fcmTokens.forEach((t) => {
+                            if (t) tokenSet.add(t);
+                        });
+                    }
+                } catch {
+                    // ignore malformed address JSON
+                }
+            }
+        });
+        tokens = Array.from(tokenSet);
+    } else if (tokens.length === 0 && storeId) {
         const { data } = await supabase
             .from('stores')
             .select('id, address')
@@ -157,15 +177,34 @@ export async function sendStoreFcmPush({ storeId, tokens: explicitTokens, title,
     );
 
     // Clean up expired/unregistered tokens safely
-    if (deadTokens.length > 0 && storeRow) {
-        try {
-            storeExtra.fcmTokens = tokens.filter((t) => !deadTokens.includes(t));
-            await supabase
-                .from('stores')
-                .update({ address: JSON.stringify(storeExtra) })
-                .eq('id', storeId);
-        } catch {
-            // ignore cleanup error
+    if (deadTokens.length > 0) {
+        if (broadcastAll && broadcastStores.length > 0) {
+            await Promise.all(
+                broadcastStores.map(async (bs) => {
+                    const filtered = (bs.extra.fcmTokens || []).filter((t) => !deadTokens.includes(t));
+                    if (filtered.length !== (bs.extra.fcmTokens || []).length) {
+                        try {
+                            bs.extra.fcmTokens = filtered;
+                            await supabase
+                                .from('stores')
+                                .update({ address: JSON.stringify(bs.extra) })
+                                .eq('id', bs.id);
+                        } catch {
+                            // ignore cleanup error
+                        }
+                    }
+                })
+            );
+        } else if (storeRow) {
+            try {
+                storeExtra.fcmTokens = tokens.filter((t) => !deadTokens.includes(t));
+                await supabase
+                    .from('stores')
+                    .update({ address: JSON.stringify(storeExtra) })
+                    .eq('id', storeId);
+            } catch {
+                // ignore cleanup error
+            }
         }
     }
 

@@ -98,6 +98,37 @@ export async function subscribeForegroundFcm(onPayload) {
     };
 }
 
+export async function unregisterAdminFcmToken(storeId) {
+    if (!storeId || !isPushSupported()) return false;
+    try {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        const registration = regs.find((r) => r.active?.scriptURL?.includes('firebase-messaging-sw.js'));
+        if (!registration) return false;
+
+        const messaging = await getFirebaseMessagingInstance();
+        const { getToken, deleteToken } = await import('firebase/messaging');
+        const token = await getToken(messaging, {
+            vapidKey: FIREBASE_VAPID_KEY,
+            serviceWorkerRegistration: registration,
+        }).catch(() => null);
+
+        if (token) {
+            const store = await getStore(storeId);
+            const currentTokens = Array.isArray(store?.fcmTokens) ? store.fcmTokens : [];
+            if (currentTokens.includes(token)) {
+                await updateStore(storeId, {
+                    fcmTokens: currentTokens.filter((t) => t !== token),
+                });
+            }
+        }
+
+        await deleteToken(messaging).catch(() => {});
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 export async function triggerStorePushNotification({ storeId, title, body, url = '/admin/orders' }) {
     try {
         const res = await fetch('/api/fcm/send', {
@@ -105,6 +136,20 @@ export async function triggerStorePushNotification({ storeId, title, body, url =
             headers: { 'Content-Type': 'application/json' },
             keepalive: true,
             body: JSON.stringify({ storeId, title, body, url }),
+        });
+        return await res.json();
+    } catch {
+        return { success: false };
+    }
+}
+
+export async function triggerBroadcastPushNotification({ title, body, url = '/admin' }) {
+    try {
+        const res = await fetch('/api/fcm/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            keepalive: true,
+            body: JSON.stringify({ broadcastAll: true, title, body, url }),
         });
         return await res.json();
     } catch {

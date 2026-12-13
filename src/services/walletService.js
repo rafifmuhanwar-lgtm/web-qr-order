@@ -2,6 +2,7 @@ import { getStore, updateStore } from './storeService';
 import { broadcastOrderChange } from './orderService';
 import { fetchPlatformSettings, getCachedPlatformSettings } from './platformService';
 import { notifyWithdrawalRequested } from './telegramService';
+import { triggerStorePushNotification } from './fcmService';
 
 export const POPULAR_BANKS = [
     { code: 'BCA', name: 'Bank Central Asia (BCA)', type: 'bank' },
@@ -210,6 +211,7 @@ export async function updateWithdrawalStatus(storeId, withdrawalId, status, reje
     if (!store) throw new Error('Data toko tidak ditemukan');
 
     const currentWithdrawals = Array.isArray(store.withdrawals) ? store.withdrawals : [];
+    const targetWithdrawal = currentWithdrawals.find((w) => w.id === withdrawalId);
     const updatedWithdrawals = currentWithdrawals.map((w) => {
         if (w.id === withdrawalId) {
             return {
@@ -230,6 +232,23 @@ export async function updateWithdrawalStatus(storeId, withdrawalId, status, reje
         withdrawalId,
         status,
     });
+
+    const amountFormatted = Number(targetWithdrawal?.amount || 0).toLocaleString('id-ID');
+    if (status === 'completed') {
+        triggerStorePushNotification({
+            storeId,
+            title: '💸 Pencairan Saldo Disetujui',
+            body: `Dana Rp ${amountFormatted} telah ditransfer ke rekening Anda.`,
+            url: '/admin/wallet',
+        });
+    } else if (status === 'rejected') {
+        triggerStorePushNotification({
+            storeId,
+            title: '❌ Pencairan Saldo Ditolak',
+            body: `Pengajuan Rp ${amountFormatted} ditolak${rejectReason ? `: ${rejectReason}` : '.'}`,
+            url: '/admin/wallet',
+        });
+    }
 
     return true;
 }
