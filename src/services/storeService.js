@@ -69,6 +69,9 @@ export const getStore = async (storeId) => {
         categoryBanners: extra.categoryBanners || {},
         menuMeta: extra.menuMeta || {},
         vouchers: Array.isArray(extra.vouchers) ? extra.vouchers : [],
+        shifts: Array.isArray(extra.shifts) ? extra.shifts : [],
+        ownerPin: extra.ownerPin || '',
+        staffModeEnabled: Boolean(extra.staffModeEnabled),
         approvalStatus: extra.approvalStatus || 'approved',
         bankAccount: extra.bankAccount || null,
         withdrawals: Array.isArray(extra.withdrawals) ? extra.withdrawals : [],
@@ -235,3 +238,51 @@ export const deleteStore = async (storeId) => {
 
     return true;
 };
+
+export function validateStoreVoucher(vouchers = [], codeInput = '', subtotal = 0) {
+    const code = String(codeInput || '').trim().toUpperCase();
+    if (!code) return { valid: false, message: 'Masukkan kode promo' };
+
+    const found = (vouchers || []).find((v) => v.code === code && v.active);
+    if (!found) {
+        return { valid: false, message: 'Kode promo tidak ditemukan atau sudah tidak aktif' };
+    }
+
+    if (found.expiresAt) {
+        const expEnd = new Date(`${found.expiresAt}T23:59:59`);
+        if (!isNaN(expEnd.getTime()) && Date.now() > expEnd.getTime()) {
+            return { valid: false, message: `Kode promo ${found.code} sudah kedaluwarsa` };
+        }
+    }
+
+    const quota = Number(found.quota) || 0;
+    const usedCount = Number(found.usedCount) || 0;
+    if (quota > 0 && usedCount >= quota) {
+        return { valid: false, message: `Kuota kode promo ${found.code} sudah habis` };
+    }
+
+    const minOrder = Number(found.minOrder) || 0;
+    if (subtotal < minOrder) {
+        return {
+            valid: false,
+            message: `Minimal belanja untuk kode ini adalah Rp ${minOrder.toLocaleString('id-ID')}`,
+        };
+    }
+
+    return { valid: true, voucher: found };
+}
+
+export async function incrementVoucherUsage(storeId, voucherCode) {
+    if (!storeId || !voucherCode) return;
+    try {
+        const store = await getStore(storeId);
+        if (!store || !Array.isArray(store.vouchers)) return;
+        const target = String(voucherCode).trim().toUpperCase();
+        const updated = store.vouchers.map((v) =>
+            v.code === target ? { ...v, usedCount: (Number(v.usedCount) || 0) + 1 } : v
+        );
+        await updateStore(storeId, { vouchers: updated });
+    } catch {
+        // non-blocking
+    }
+}

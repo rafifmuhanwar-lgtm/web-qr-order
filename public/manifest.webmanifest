@@ -1,0 +1,25 @@
+{
+  "name": "e makan — Sistem Kasir POS & QR Order",
+  "short_name": "e makan",
+  "description": "Sistem Kasir POS, QR Meja Dine-In, dan Delivery GPS untuk Restoran, Kafe & Warkop.",
+  "start_url": "/admin",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#f97316",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

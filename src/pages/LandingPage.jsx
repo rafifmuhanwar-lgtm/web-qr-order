@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import BrandLockup from '../components/ui/BrandLockup';
+import PwaInstallPrompt from '../components/ui/PwaInstallPrompt';
 import {
     subscribeToPlatformSettings,
     DEFAULT_PLATFORM_SETTINGS,
@@ -831,6 +832,12 @@ export default function LandingPage() {
                                 TikTok
                             </a>
                         )}
+                        <Link to="/privacy" className="hover:text-orange-600 font-medium">
+                            Kebijakan Privasi
+                        </Link>
+                        <Link to="/terms" className="hover:text-orange-600 font-medium">
+                            Syarat &amp; Ketentuan
+                        </Link>
                     </div>
                     <div>
                         © {CURRENT_YEAR} eMakan. Semua hak dilindungi.
@@ -838,6 +845,7 @@ export default function LandingPage() {
                 </div>
             </footer>
 
+            <PwaInstallPrompt />
         </div>
     );
 }

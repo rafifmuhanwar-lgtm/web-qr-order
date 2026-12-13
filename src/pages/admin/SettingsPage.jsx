@@ -1,10 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { THEME_COLORS, COLOR_OPTIONS, applyThemeColor } from '../../utils/themeUtils';
 import { parseStoreConfig } from '../../utils/deliveryUtils';
 import { getStore, updateStore } from '../../services/storeService';
 import { uploadMenuImage } from '../../services/menuService';
-import { Store, Palette, Save, Check, Pipette, MessageSquare, Receipt, Upload, Bike, MapPin, Phone, Layers, LayoutGrid, Sparkles, Clock, ImageIcon, Tag, Trash2, Plus } from 'lucide-react';
+import { Store, Palette, Save, Check, Pipette, MessageSquare, Receipt, Upload, Bike, MapPin, Phone, Layers, LayoutGrid, Sparkles, Clock, ImageIcon, Tag, Trash2, Plus, Lock, AlertTriangle } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import Spinner from '../../components/ui/Spinner';
@@ -48,6 +48,35 @@ export default function SettingsPage() {
     const [newVoucherType, setNewVoucherType] = useState('fixed'); // fixed | percent
     const [newVoucherValue, setNewVoucherValue] = useState('');
     const [newVoucherMinOrder, setNewVoucherMinOrder] = useState('');
+    const [newVoucherQuota, setNewVoucherQuota] = useState('');
+    const [newVoucherExpiry, setNewVoucherExpiry] = useState('');
+    const [ownerPin, setOwnerPin] = useState('');
+    const [staffModeEnabled, setStaffModeEnabled] = useState(false);
+    const [savedSnapshot, setSavedSnapshot] = useState(null);
+
+    const buildSnapshot = (s) => JSON.stringify({
+        storeName: s.storeName || '',
+        address: s.address || '',
+        themeColor: s.themeColor || 'orange',
+        customColor: s.customColor || '#6366f1',
+        storeLat: Number(s.storeLat) || 0,
+        storeLng: Number(s.storeLng) || 0,
+        freeDistanceKm: String(s.freeDistanceKm ?? '5'),
+        feePerKm: String(s.feePerKm ?? '2500'),
+        maxDistanceKm: String(s.maxDistanceKm ?? '15'),
+        whatsapp: s.whatsapp || '',
+        logoUrl: s.logoUrl || '',
+        bannerUrl: s.bannerUrl || '',
+        welcomeMessage: s.welcomeMessage || '',
+        receiptFooter: s.receiptFooter || '',
+        menuLayout: s.menuLayout || 'banner',
+        open24Hours: Boolean(s.open24Hours),
+        openTime: s.openTime || '08:00',
+        closeTime: s.closeTime || '22:00',
+        vouchers: s.vouchers || [],
+        ownerPin: s.ownerPin || '',
+        staffModeEnabled: Boolean(s.staffModeEnabled),
+    });
 
     useEffect(() => {
         const fetchStore = async () => {
@@ -63,6 +92,8 @@ export default function SettingsPage() {
                     setReceiptFooter(data.receiptFooter || '');
                     setMenuLayout(data.menuLayout || 'banner');
                     setVouchers(Array.isArray(data.vouchers) ? data.vouchers : []);
+                    setOwnerPin(data.ownerPin || '');
+                    setStaffModeEnabled(Boolean(data.staffModeEnabled));
 
                     if (data.operationalHours) {
                         setOpen24Hours(data.operationalHours.open24 ?? true);
@@ -78,6 +109,30 @@ export default function SettingsPage() {
                     setFeePerKm(String(cfg.feePerKm ?? 2500));
                     setMaxDistanceKm(String(cfg.maxDistanceKm ?? 15));
                     setWhatsapp(cfg.whatsapp || '');
+
+                    setSavedSnapshot(buildSnapshot({
+                        storeName: data.name || '',
+                        address: cfg.address || '',
+                        themeColor: data.themeColor || 'orange',
+                        customColor: data.customColor || '#6366f1',
+                        storeLat: cfg.lat || -6.2088,
+                        storeLng: cfg.lng || 106.8456,
+                        freeDistanceKm: String(cfg.freeDistanceKm ?? 5),
+                        feePerKm: String(cfg.feePerKm ?? 2500),
+                        maxDistanceKm: String(cfg.maxDistanceKm ?? 15),
+                        whatsapp: cfg.whatsapp || '',
+                        logoUrl: data.logoUrl || '',
+                        bannerUrl: data.bannerUrl || '',
+                        welcomeMessage: data.welcomeMessage || '',
+                        receiptFooter: data.receiptFooter || '',
+                        menuLayout: data.menuLayout || 'banner',
+                        open24Hours: data.operationalHours?.open24 ?? true,
+                        openTime: data.operationalHours?.openTime || '08:00',
+                        closeTime: data.operationalHours?.closeTime || '22:00',
+                        vouchers: Array.isArray(data.vouchers) ? data.vouchers : [],
+                        ownerPin: data.ownerPin || '',
+                        staffModeEnabled: Boolean(data.staffModeEnabled),
+                    }));
                 }
             } catch {
                 toast.error('Gagal memuat data toko');
@@ -87,6 +142,51 @@ export default function SettingsPage() {
         };
         if (storeId) fetchStore();
     }, [storeId]);
+
+    const currentSnapshot = useMemo(() => buildSnapshot({
+        storeName,
+        address,
+        themeColor,
+        customColor,
+        storeLat,
+        storeLng,
+        freeDistanceKm,
+        feePerKm,
+        maxDistanceKm,
+        whatsapp,
+        logoUrl,
+        bannerUrl,
+        welcomeMessage,
+        receiptFooter,
+        menuLayout,
+        open24Hours,
+        openTime,
+        closeTime,
+        vouchers,
+        ownerPin,
+        staffModeEnabled,
+    }), [
+        storeName, address, themeColor, customColor, storeLat, storeLng,
+        freeDistanceKm, feePerKm, maxDistanceKm, whatsapp, logoUrl, bannerUrl,
+        welcomeMessage, receiptFooter, menuLayout, open24Hours, openTime,
+        closeTime, vouchers, ownerPin, staffModeEnabled,
+    ]);
+
+    const hasUnsavedChanges = Boolean(savedSnapshot && currentSnapshot !== savedSnapshot);
+
+    useEffect(() => {
+        window.__emakanSettingsDirty = hasUnsavedChanges;
+        const handleBeforeUnload = (e) => {
+            if (!hasUnsavedChanges) return;
+            e.preventDefault();
+            e.returnValue = '';
+        };
+        window.addEventListener('beforeunload', handleBeforeUnload);
+        return () => {
+            window.__emakanSettingsDirty = false;
+            window.removeEventListener('beforeunload', handleBeforeUnload);
+        };
+    }, [hasUnsavedChanges]);
 
     const processAndUploadLogo = async (fileToUpload) => {
         setUploadingLogo(true);
@@ -178,12 +278,17 @@ export default function SettingsPage() {
                 type: newVoucherType,
                 value: val,
                 minOrder: minOrd,
+                quota: Math.max(0, Number(newVoucherQuota) || 0),
+                usedCount: 0,
+                expiresAt: newVoucherExpiry || '',
                 active: true,
             },
         ]);
         setNewVoucherCode('');
         setNewVoucherValue('');
         setNewVoucherMinOrder('');
+        setNewVoucherQuota('');
+        setNewVoucherExpiry('');
         toast.success(`Voucher ${cleanCode} ditambahkan (klik Simpan Pengaturan)`);
     };
 
@@ -196,6 +301,10 @@ export default function SettingsPage() {
     };
 
     const handleSave = async () => {
+        if (staffModeEnabled && (!ownerPin || ownerPin.length < 4)) {
+            toast.error('PIN Owner minimal 4 digit angka untuk mengaktifkan Mode Staf');
+            return;
+        }
         setSaving(true);
         try {
             const operationalHours = {
@@ -221,6 +330,8 @@ export default function SettingsPage() {
                 bannerUrl,
                 operationalHours,
                 vouchers,
+                ownerPin: ownerPin.replace(/[^0-9]/g, ''),
+                staffModeEnabled: Boolean(staffModeEnabled && ownerPin.replace(/[^0-9]/g, '').length >= 4),
             };
 
             await updateStore(storeId, {
@@ -230,6 +341,8 @@ export default function SettingsPage() {
                 bannerUrl,
                 operationalHours,
                 vouchers,
+                ownerPin: ownerPin.replace(/[^0-9]/g, ''),
+                staffModeEnabled: Boolean(staffModeEnabled && ownerPin.replace(/[^0-9]/g, '').length >= 4),
                 themeColor,
                 customColor: themeColor === 'custom' ? customColor : null,
                 welcomeMessage,
@@ -237,6 +350,7 @@ export default function SettingsPage() {
                 menuLayout,
             });
             await refreshStore();
+            setSavedSnapshot(currentSnapshot);
             toast.success('Pengaturan toko & lokasi berhasil disimpan');
         } catch (err) {
             console.error('Save settings error:', err);
@@ -767,7 +881,7 @@ export default function SettingsPage() {
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
                     <input
                         type="text"
                         placeholder="Kode (misal: MAKAN10)"
@@ -791,14 +905,29 @@ export default function SettingsPage() {
                         onChange={(e) => setNewVoucherValue(e.target.value)}
                         className="px-3 py-2 rounded-lg border border-border bg-white text-xs font-mono outline-none focus:border-primary"
                     />
+                    <input
+                        type="number"
+                        min={0}
+                        placeholder="Min. Belanja Rp"
+                        value={newVoucherMinOrder}
+                        onChange={(e) => setNewVoucherMinOrder(e.target.value)}
+                        className="px-3 py-2 rounded-lg border border-border bg-white text-xs font-mono outline-none focus:border-primary"
+                    />
+                    <input
+                        type="number"
+                        min={0}
+                        placeholder="Kuota (0 = Bebas)"
+                        value={newVoucherQuota}
+                        onChange={(e) => setNewVoucherQuota(e.target.value)}
+                        className="px-3 py-2 rounded-lg border border-border bg-white text-xs font-mono outline-none focus:border-primary"
+                    />
                     <div className="flex gap-2">
                         <input
-                            type="number"
-                            min={0}
-                            placeholder="Min. Belanja Rp"
-                            value={newVoucherMinOrder}
-                            onChange={(e) => setNewVoucherMinOrder(e.target.value)}
-                            className="w-full px-3 py-2 rounded-lg border border-border bg-white text-xs font-mono outline-none focus:border-primary"
+                            type="date"
+                            title="Berlaku sampai tanggal (opsional)"
+                            value={newVoucherExpiry}
+                            onChange={(e) => setNewVoucherExpiry(e.target.value)}
+                            className="w-full px-2.5 py-2 rounded-lg border border-border bg-white text-xs outline-none focus:border-primary"
                         />
                         <button
                             type="button"
@@ -828,6 +957,11 @@ export default function SettingsPage() {
                                     </div>
                                     <p className="text-[11px] text-slate-400 mt-0.5">
                                         Min. belanja: Rp {Number(v.minOrder || 0).toLocaleString('id-ID')}
+                                        {' • '}
+                                        {Number(v.quota) > 0
+                                            ? `Terpakai: ${Number(v.usedCount) || 0}/${v.quota}`
+                                            : `Terpakai: ${Number(v.usedCount) || 0}x (Tanpa batas)`}
+                                        {v.expiresAt ? ` • Exp: ${v.expiresAt}` : ''}
                                     </p>
                                 </div>
                                 <div className="flex items-center gap-2 shrink-0">
@@ -856,10 +990,71 @@ export default function SettingsPage() {
                 )}
             </div>
 
+            {/* Keamanan Akses Staf / Mode Kasir (PIN Owner) */}
+            <div className="bg-white rounded-2xl border border-border p-5 shadow-sm space-y-4">
+                <div className="flex items-center gap-2 mb-1">
+                    <Lock className="w-5 h-5 text-primary" />
+                    <div>
+                        <h2 className="font-bold text-secondary">Keamanan Akses Staf (PIN Owner)</h2>
+                        <p className="text-xs text-slate-400">
+                            Kunci menu sensitif (Saldo &amp; Penarikan, Laporan Omset, Langganan, Pengaturan) saat kasir dipakai karyawan
+                        </p>
+                    </div>
+                </div>
+
+                <label className="flex items-center gap-2.5 p-3.5 rounded-xl border border-border bg-slate-50 cursor-pointer">
+                    <input
+                        type="checkbox"
+                        checked={staffModeEnabled}
+                        onChange={(e) => setStaffModeEnabled(e.target.checked)}
+                        className="w-4 h-4 accent-primary"
+                    />
+                    <span className="text-xs font-bold text-secondary">
+                        Aktifkan Mode Pembatasan Staf (Wajib PIN Owner untuk menu sensitif)
+                    </span>
+                </label>
+
+                <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700">
+                        PIN Owner (4–6 digit angka)
+                    </label>
+                    <input
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={ownerPin}
+                        onChange={(e) => setOwnerPin(e.target.value.replace(/[^0-9]/g, ''))}
+                        placeholder="Masukkan 4-6 digit PIN Owner"
+                        className="w-full sm:w-64 px-3.5 py-2.5 rounded-xl border border-border text-sm font-mono tracking-widest outline-none focus:border-primary"
+                    />
+                    <p className="text-[11px] text-slate-400">
+                        Saat aktif, karyawan tetap bisa mengakses Dashboard, Kasir (POS), Pesanan, Live Chat, Menu, Kategori, Meja, &amp; QR Online.
+                    </p>
+                </div>
+            </div>
+
             {/* Save Button */}
             <Button onClick={handleSave} loading={saving} className="w-full">
                 <Save className="w-4 h-4" /> Simpan Pengaturan
             </Button>
+
+            {/* Sticky Unsaved Changes Warning Bar */}
+            {hasUnsavedChanges && (
+                <div className="sticky bottom-4 z-30 bg-amber-50 border border-amber-300 rounded-2xl p-3.5 sm:px-5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in">
+                    <div className="flex items-center gap-2.5 text-amber-950">
+                        <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+                        <div>
+                            <p className="text-xs font-bold">Ada perubahan yang belum disimpan!</p>
+                            <p className="text-[11px] text-amber-800">
+                                Klik Simpan Pengaturan agar perubahan toko, logo, voucher, atau PIN tidak hilang.
+                            </p>
+                        </div>
+                    </div>
+                    <Button onClick={handleSave} loading={saving} size="sm" className="shrink-0">
+                        <Save className="w-3.5 h-3.5" /> Simpan Sekarang
+                    </Button>
+                </div>
+            )}
 
             <ImageEditorModal
                 isOpen={!!editorState}

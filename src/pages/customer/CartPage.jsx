@@ -3,7 +3,7 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../../config/supabase';
 import { createOrder, deleteOrder, broadcastOrderChange } from '../../services/orderService';
 import { uploadMenuImage } from '../../services/menuService';
-import { getStore } from '../../services/storeService';
+import { getStore, validateStoreVoucher, incrementVoucherUsage } from '../../services/storeService';
 import { parseStoreConfig, calculateDistanceKm, calculateShippingFee } from '../../utils/deliveryUtils';
 import { validateCustomerName } from '../../utils/nameValidator';
 import { getPayhookConfig } from '../../services/payhookService';
@@ -150,19 +150,13 @@ export default function CartPage() {
     }, [cartTotal, orderType, shippingCalculation.fee, courierTip, platformFee, discountAmount]);
 
     const handleApplyVoucher = () => {
-        const code = promoInput.trim().toUpperCase();
-        if (!code) return;
-        const found = storeVouchers.find((v) => v.code === code && v.active);
-        if (!found) {
-            toast.error('Kode promo tidak ditemukan atau sudah tidak aktif');
+        const res = validateStoreVoucher(storeVouchers, promoInput, cartTotal);
+        if (!res.valid) {
+            toast.error(res.message);
             return;
         }
-        if (cartTotal < (Number(found.minOrder) || 0)) {
-            toast.error(`Minimal belanja untuk kode ini adalah ${formatPrice(found.minOrder)}`);
-            return;
-        }
-        setAppliedVoucher(found);
-        toast.success(`Kode promo ${found.code} berhasil diterapkan!`);
+        setAppliedVoucher(res.voucher);
+        toast.success(`Kode promo ${res.voucher.code} berhasil diterapkan!`);
     };
 
     const formatPrice = (price) => {
@@ -326,6 +320,9 @@ export default function CartPage() {
 
         setPaymentSuccess(true);
         playNotificationSound();
+        if (appliedVoucher?.code) {
+            incrementVoucherUsage(storeId, appliedVoucher.code);
+        }
 
         // Clear active cart from memory and session
         setCart([]);
@@ -341,7 +338,7 @@ export default function CartPage() {
             setShowQrisModal(false);
             navigate(`/order-status/${orderId}`);
         }, 1500);
-    }, [activeOrderId, paymentSuccess, storeId, tableId, navigate]);
+    }, [activeOrderId, paymentSuccess, storeId, tableId, navigate, appliedVoucher]);
 
     // 15-Minute QRIS Countdown Timer
     useEffect(() => {

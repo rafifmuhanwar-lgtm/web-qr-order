@@ -4,7 +4,7 @@ import { supabase } from '../../config/supabase';
 import { getMenusByStore } from '../../services/menuService';
 import { getCategoriesByStore } from '../../services/categoryService';
 import { getTablesByStore } from '../../services/tableService';
-import { getStore } from '../../services/storeService';
+import { getStore, updateStore, validateStoreVoucher, incrementVoucherUsage } from '../../services/storeService';
 import { createOrder, deleteOrder, updateOrderStatus } from '../../services/orderService';
 import { getPayhookConfig } from '../../services/payhookService';
 import { generateDynamicQris, generateUniqueAmount, MASTER_QRIS_STATIC } from '../../utils/qrisUtils';
@@ -41,7 +41,16 @@ export default function PosPage() {
     const [menus, setMenus] = useState([]);
     const [categories, setCategories] = useState([]);
     const [tables, setTables] = useState([]);
-    const [storeMeta, setStoreMeta] = useState({ menuMeta: {}, vouchers: [] });
+    const [storeMeta, setStoreMeta] = useState({ menuMeta: {}, vouchers: [], shifts: [] });
+
+    // Shift / Closing Kasir State
+    const [shiftModalOpen, setShiftModalOpen] = useState(false);
+    const [shiftCashierName, setShiftCashierName] = useState('');
+    const [openingCashInput, setOpeningCashInput] = useState('0');
+    const [actualCashInput, setActualCashInput] = useState('');
+    const [shiftNotesInput, setShiftNotesInput] = useState('');
+    const [shiftStats, setShiftStats] = useState({ cashSales: 0, qrisSales: 0, orderCount: 0 });
+    const [savingShift, setSavingShift] = useState(false);
 
     // POS Browser Filters
     const [search, setSearch] = useState('');
@@ -97,6 +106,7 @@ export default function PosPage() {
                 setStoreMeta({
                     menuMeta: storeInfo.menuMeta || {},
                     vouchers: Array.isArray(storeInfo.vouchers) ? storeInfo.vouchers : [],
+                    shifts: Array.isArray(storeInfo.shifts) ? storeInfo.shifts : [],
                 });
             }
         } catch {
@@ -252,19 +262,13 @@ export default function PosPage() {
     };
 
     const handleApplyPromo = () => {
-        const code = promoInput.trim().toUpperCase();
-        if (!code) return;
-        const found = (storeMeta.vouchers || []).find((v) => v.code === code && v.active);
-        if (!found) {
-            toast.error('Kode promo tidak ditemukan atau nonaktif');
+        const res = validateStoreVoucher(storeMeta.vouchers, promoInput, subtotal);
+        if (!res.valid) {
+            toast.error(res.message);
             return;
         }
-        if (subtotal < (Number(found.minOrder) || 0)) {
-            toast.error(`Minimal belanja ${formatPrice(found.minOrder)}`);
-            return;
-        }
-        setAppliedVoucher(found);
-        toast.success(`Voucher ${found.code} diterapkan`);
+        setAppliedVoucher(res.voucher);
+        toast.success(`Voucher ${res.voucher.code} diterapkan`);
     };
 
     const resetTransaction = () => {
@@ -343,6 +347,9 @@ export default function PosPage() {
                 changeAmount: paid - finalTotal,
             };
             const orderId = await createOrder(orderPayload);
+            if (appliedVoucher?.code) {
+                incrementVoucherUsage(storeId, appliedVoucher.code);
+            }
             playNotificationSound();
             setCashModalOpen(false);
             setCompletedOrder({
@@ -419,6 +426,9 @@ export default function PosPage() {
             if (autoCompleteOrder) {
                 await updateOrderStatus(orderId, 'completed').catch(() => {});
             }
+            if (appliedVoucher?.code) {
+                incrementVoucherUsage(storeId, appliedVoucher.code);
+            }
             playNotificationSound();
             setQrisModalOpen(false);
             setCompletedOrder({
@@ -431,7 +441,7 @@ export default function PosPage() {
             setActiveOrderId(null);
             toast.success('Pembayaran QRIS Lunas!');
         },
-        [autoCompleteOrder, pendingQrisPayload]
+        [autoCompleteOrder, pendingQrisPayload, storeId, appliedVoucher]
     );
 
     // 15-Min QRIS Countdown
@@ -531,6 +541,106 @@ export default function PosPage() {
         }
     };
 
+    const activeShift = useMemo(
+        () => (storeMeta.shifts || []).find((s) => s.status === 'open') || null,
+        [storeMeta.shifts]
+    );
+
+    const closedShifts = useMemo(
+        () => (storeMeta.shifts || []).filter((s) => s.status === 'closed').slice(0, 10),
+        [storeMeta.shifts]
+    );
+
+    const openShiftManager = async () => {
+        setShiftModalOpen(true);
+        if (activeShift) {
+            try {
+                const { data: shiftOrders } = await supabase
+                    .from('orders')
+                    .select('totalPrice, paymentMethod, paymentStatus, status, createdAt, orderType')
+                    .eq('storeId', storeId)
+                    .eq('paymentStatus', 'paid')
+                    .gte('createdAt', activeShift.openedAt);
+
+                const valid = (shiftOrders || []).filter(
+                    (o) => o.status !== 'cancelled' && o.orderType !== 'customer_chat' && o.orderType !== 'inquiry'
+                );
+                const cashSales = valid
+                    .filter((o) => o.paymentMethod === 'cash')
+                    .reduce((s, o) => s + (Number(o.totalPrice) || 0), 0);
+                const qrisSales = valid
+                    .filter((o) => o.paymentMethod !== 'cash')
+                    .reduce((s, o) => s + (Number(o.totalPrice) || 0), 0);
+
+                setShiftStats({ cashSales, qrisSales, orderCount: valid.length });
+                setActualCashInput(String((Number(activeShift.openingCash) || 0) + cashSales));
+            } catch {
+                // ignore
+            }
+        }
+    };
+
+    const handleStartShift = async (e) => {
+        e.preventDefault();
+        setSavingShift(true);
+        try {
+            const newShift = {
+                id: `SHF-${Date.now().toString(36).toUpperCase()}`,
+                status: 'open',
+                cashierName: shiftCashierName.trim() || 'Kasir',
+                openedAt: new Date().toISOString(),
+                openingCash: Math.max(0, Number(openingCashInput) || 0),
+            };
+            const nextShifts = [newShift, ...(storeMeta.shifts || [])].slice(0, 60);
+            await updateStore(storeId, { shifts: nextShifts });
+            setStoreMeta((prev) => ({ ...prev, shifts: nextShifts }));
+            setShiftCashierName('');
+            setOpeningCashInput('0');
+            toast.success('Shift kasir dimulai!');
+        } catch {
+            toast.error('Gagal membuka shift');
+        } finally {
+            setSavingShift(false);
+        }
+    };
+
+    const handleCloseShift = async (e) => {
+        e.preventDefault();
+        if (!activeShift) return;
+        setSavingShift(true);
+        try {
+            const opening = Number(activeShift.openingCash) || 0;
+            const expectedCash = opening + shiftStats.cashSales;
+            const actualCash = Math.max(0, Number(actualCashInput) || 0);
+            const variance = actualCash - expectedCash;
+
+            const nextShifts = (storeMeta.shifts || []).map((s) =>
+                s.id === activeShift.id
+                    ? {
+                          ...s,
+                          status: 'closed',
+                          closedAt: new Date().toISOString(),
+                          cashSales: shiftStats.cashSales,
+                          qrisSales: shiftStats.qrisSales,
+                          orderCount: shiftStats.orderCount,
+                          expectedCash,
+                          actualCash,
+                          variance,
+                          notes: shiftNotesInput.trim(),
+                      }
+                    : s
+            );
+            await updateStore(storeId, { shifts: nextShifts });
+            setStoreMeta((prev) => ({ ...prev, shifts: nextShifts }));
+            setShiftNotesInput('');
+            toast.success('Rekap Tutup Shift berhasil disimpan!');
+        } catch {
+            toast.error('Gagal menutup shift');
+        } finally {
+            setSavingShift(false);
+        }
+    };
+
     const formatCountdown = (sec) => {
         const m = Math.floor(sec / 60);
         const s = sec % 60;
@@ -549,7 +659,19 @@ export default function PosPage() {
                         Input transaksi langsung di kasir (Tunai atau QRIS Platform)
                     </p>
                 </div>
-                <div className="flex items-center gap-2 text-xs">
+                <div className="flex items-center gap-2 text-xs flex-wrap">
+                    <button
+                        type="button"
+                        onClick={openShiftManager}
+                        className={`px-3 py-1.5 rounded-lg border font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                            activeShift
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                                : 'bg-white text-secondary border-border hover:bg-slate-50'
+                        }`}
+                    >
+                        <span className={`w-2 h-2 rounded-full ${activeShift ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+                        <span>{activeShift ? `Shift Aktif (${activeShift.cashierName})` : 'Buka / Tutup Shift'}</span>
+                    </button>
                     <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
                         QRIS → Masuk Saldo Escrow H+1
                     </span>
@@ -1173,6 +1295,162 @@ export default function PosPage() {
                                 Transaksi Baru
                             </Button>
                         </div>
+                    </div>
+                </div>
+            )}
+            {/* Shift & Closing Kasir Modal */}
+            {shiftModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+                    <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-border space-y-5 max-h-[90vh] overflow-y-auto">
+                        <div className="flex items-center justify-between border-b border-border pb-3">
+                            <div>
+                                <h3 className="font-bold text-base text-secondary">Rekap Shift &amp; Closing Kasir</h3>
+                                <p className="text-xs text-slate-500">Cocokkan modal awal laci, penjualan tunai, dan QRIS</p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShiftModalOpen(false)}
+                                className="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        {!activeShift ? (
+                            <form onSubmit={handleStartShift} className="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                                <p className="text-xs font-bold text-secondary">Buka Shift Baru</p>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">Nama Kasir</label>
+                                        <input
+                                            type="text"
+                                            placeholder="Contoh: Budi"
+                                            value={shiftCashierName}
+                                            onChange={(e) => setShiftCashierName(e.target.value)}
+                                            required
+                                            className="w-full px-3 py-2 rounded-lg border border-border bg-white text-xs outline-none focus:border-primary"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">Modal Awal Laci (Rp)</label>
+                                        <input
+                                            type="number"
+                                            min={0}
+                                            value={openingCashInput}
+                                            onChange={(e) => setOpeningCashInput(e.target.value)}
+                                            className="w-full px-3 py-2 rounded-lg border border-border bg-white text-xs font-mono font-bold outline-none focus:border-primary"
+                                        />
+                                    </div>
+                                </div>
+                                <Button type="submit" loading={savingShift} className="w-full">
+                                    Mulai Shift Kasir
+                                </Button>
+                            </form>
+                        ) : (
+                            <form onSubmit={handleCloseShift} className="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                                <div className="flex items-center justify-between text-xs">
+                                    <span className="font-bold text-secondary">
+                                        Shift Aktif: {activeShift.cashierName}
+                                    </span>
+                                    <span className="text-[11px] text-slate-500">
+                                        Mulai {new Date(activeShift.openedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
+                                    </span>
+                                </div>
+
+                                <div className="bg-white rounded-xl border border-border p-3 space-y-1.5 text-xs">
+                                    <div className="flex justify-between text-slate-600">
+                                        <span>Modal Awal Laci:</span>
+                                        <span className="font-mono font-semibold">{formatPrice(activeShift.openingCash)}</span>
+                                    </div>
+                                    <div className="flex justify-between text-slate-600">
+                                        <span>Penjualan Tunai ({shiftStats.orderCount} trx total):</span>
+                                        <span className="font-mono font-semibold text-emerald-700">+{formatPrice(shiftStats.cashSales)}</span>
+                                    </div>
+                                    <div className="flex justify-between text-slate-500">
+                                        <span>Penjualan QRIS (ke Escrow):</span>
+                                        <span className="font-mono">{formatPrice(shiftStats.qrisSales)}</span>
+                                    </div>
+                                    <div className="flex justify-between font-extrabold text-secondary pt-1.5 border-t border-slate-100">
+                                        <span>Seharusnya Ada di Laci:</span>
+                                        <span className="font-mono text-primary">
+                                            {formatPrice((Number(activeShift.openingCash) || 0) + shiftStats.cashSales)}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                        Uang Fisik Dihitung di Laci (Rp)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        value={actualCashInput}
+                                        onChange={(e) => setActualCashInput(e.target.value)}
+                                        required
+                                        className="w-full px-3 py-2 rounded-lg border border-border bg-white text-sm font-mono font-bold outline-none focus:border-primary"
+                                    />
+                                    {actualCashInput !== '' && (
+                                        <p className="text-[11px] font-semibold mt-1">
+                                            Selisih:{' '}
+                                            {(() => {
+                                                const diff = (Number(actualCashInput) || 0) - ((Number(activeShift.openingCash) || 0) + shiftStats.cashSales);
+                                                if (diff === 0) return <span className="text-emerald-700">Pas (Rp 0)</span>;
+                                                if (diff > 0) return <span className="text-blue-700">Lebih +{formatPrice(diff)}</span>;
+                                                return <span className="text-rose-600">Kurang {formatPrice(diff)}</span>;
+                                            })()}
+                                        </p>
+                                    )}
+                                </div>
+
+                                <input
+                                    type="text"
+                                    placeholder="Catatan closing (opsional)"
+                                    value={shiftNotesInput}
+                                    onChange={(e) => setShiftNotesInput(e.target.value)}
+                                    className="w-full px-3 py-2 rounded-lg border border-border bg-white text-xs outline-none focus:border-primary"
+                                />
+
+                                <Button type="submit" loading={savingShift} className="w-full">
+                                    Tutup Shift &amp; Simpan Rekap
+                                </Button>
+                            </form>
+                        )}
+
+                        {closedShifts.length > 0 && (
+                            <div className="space-y-2">
+                                <p className="text-xs font-bold text-secondary">Riwayat Closing Shift Terakhir</p>
+                                <div className="divide-y divide-slate-100 border border-border rounded-xl overflow-hidden max-h-48 overflow-y-auto">
+                                    {closedShifts.map((s) => (
+                                        <div key={s.id} className="p-3 bg-white text-xs flex items-center justify-between gap-2">
+                                            <div>
+                                                <p className="font-bold text-secondary">{s.cashierName}</p>
+                                                <p className="text-[10px] text-slate-400">
+                                                    {new Date(s.closedAt).toLocaleString('id-ID', {
+                                                        day: '2-digit',
+                                                        month: 'short',
+                                                        hour: '2-digit',
+                                                        minute: '2-digit',
+                                                    })}
+                                                    {' • '}Tunai: {formatPrice(s.cashSales)} • QRIS: {formatPrice(s.qrisSales)}
+                                                </p>
+                                            </div>
+                                            <span
+                                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                                                    s.variance === 0
+                                                        ? 'bg-emerald-50 text-emerald-700'
+                                                        : s.variance > 0
+                                                        ? 'bg-blue-50 text-blue-700'
+                                                        : 'bg-rose-50 text-rose-700'
+                                                }`}
+                                            >
+                                                {s.variance === 0 ? 'Pas' : s.variance > 0 ? `+${formatPrice(s.variance)}` : formatPrice(s.variance)}
+                                            </span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
             )}

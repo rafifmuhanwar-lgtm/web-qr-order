@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { loginWithGoogle, loginWithGoogleIdToken } from '../../services/authService';
 import BrandLockup from '../../components/ui/BrandLockup';
+import PwaInstallPrompt from '../../components/ui/PwaInstallPrompt';
 import { ArrowLeft } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -166,8 +167,13 @@ export default function LoginPage() {
                     )}
                 </div>
 
-                {/* Back to Home Link */}
-                <div className="mt-6 pt-5 border-t border-neutral-100 text-center">
+                {/* Back to Home Link & Legal */}
+                <div className="mt-6 pt-5 border-t border-neutral-100 text-center space-y-2.5">
+                    <div className="flex items-center justify-center gap-3 text-[11px] text-neutral-400">
+                        <Link to="/privacy" className="hover:text-neutral-700">Kebijakan Privasi</Link>
+                        <span>•</span>
+                        <Link to="/terms" className="hover:text-neutral-700">Syarat &amp; Ketentuan</Link>
+                    </div>
                     <Link
                         to="/"
                         className="inline-flex items-center gap-1.5 text-xs text-neutral-500 hover:text-neutral-900 transition-colors"
@@ -177,6 +183,7 @@ export default function LoginPage() {
                     </Link>
                 </div>
             </div>
+            <PwaInstallPrompt />
         </div>
     );
 }

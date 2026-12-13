@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { logout } from '../../services/authService';
@@ -23,11 +23,14 @@ import {
     Crown,
     AlertTriangle,
     Calculator,
+    Lock,
+    Unlock,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { getSubscriptionDetails } from '../../services/subscriptionService';
 import { subscribeToPlatformSettings, DEFAULT_PLATFORM_SETTINGS } from '../../services/platformService';
 import { PlatformAnnouncementOverlay } from '../ui/PlatformBroadcastOverlay';
+import PwaInstallPrompt from '../ui/PwaInstallPrompt';
 
 const navItems = [
     { to: '/admin', icon: LayoutDashboard, label: 'Dashboard', end: true },
@@ -59,10 +62,19 @@ const pageNameMap = {
     '/admin/settings': 'Pengaturan',
 };
 
+const OWNER_RESTRICTED_PATHS = [
+    '/admin/wallet',
+    '/admin/subscription',
+    '/admin/reports',
+    '/admin/settings',
+];
+
 export default function AdminLayout() {
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [pendingCount, setPendingCount] = useState(0);
     const [platformSettings, setPlatformSettings] = useState(DEFAULT_PLATFORM_SETTINGS);
+    const [pinInput, setPinInput] = useState('');
+    const [unlockNonce, setUnlockNonce] = useState(0);
 
     useEffect(() => {
         return subscribeToPlatformSettings(setPlatformSettings);
@@ -77,6 +89,46 @@ export default function AdminLayout() {
 
     const isInitialLoad = useRef(true);
     const knownOrderIds = useRef(new Set());
+
+    const ownerUnlocked = useMemo(() => {
+        void unlockNonce;
+        if (!storeId) return false;
+        try {
+            return sessionStorage.getItem(`emakan_owner_unlocked_${storeId}`) === 'true';
+        } catch {
+            return false;
+        }
+    }, [storeId, unlockNonce]);
+
+    const isStaffLockActive = Boolean(storeData?.staffModeEnabled && storeData?.ownerPin && !ownerUnlocked);
+    const isCurrentRouteRestricted = isStaffLockActive && OWNER_RESTRICTED_PATHS.includes(location.pathname);
+
+    const handleUnlockOwnerPin = (e) => {
+        e.preventDefault();
+        if (pinInput === String(storeData?.ownerPin)) {
+            setPinInput('');
+            try {
+                sessionStorage.setItem(`emakan_owner_unlocked_${storeId}`, 'true');
+            } catch {
+                // ignore
+            }
+            setUnlockNonce((n) => n + 1);
+            toast.success('Akses Owner dibuka');
+        } else {
+            setPinInput('');
+            toast.error('PIN Owner salah!');
+        }
+    };
+
+    const handleRelockStaffMode = () => {
+        try {
+            sessionStorage.removeItem(`emakan_owner_unlocked_${storeId}`);
+        } catch {
+            // ignore
+        }
+        setUnlockNonce((n) => n + 1);
+        toast.success('Mode Staf Kasir dikunci kembali');
+    };
 
     // Real-time Order Notification System across ALL admin pages
     useEffect(() => {
@@ -200,6 +252,10 @@ export default function AdminLayout() {
     }, [pendingCount, storeName]);
 
     const handleLogout = async () => {
+        if (window.__emakanSettingsDirty) {
+            const ok = window.confirm('Pengaturan toko belum disimpan! Yakin ingin keluar tanpa menyimpan?');
+            if (!ok) return;
+        }
         try {
             await logout();
             toast.success('Berhasil keluar');
@@ -284,7 +340,16 @@ export default function AdminLayout() {
                             key={item.to}
                             to={item.to}
                             end={item.end}
-                            onClick={() => setSidebarOpen(false)}
+                            onClick={(e) => {
+                                if (window.__emakanSettingsDirty && location.pathname === '/admin/settings' && item.to !== '/admin/settings') {
+                                    const ok = window.confirm('Pengaturan toko belum disimpan! Yakin ingin pindah halaman tanpa menyimpan?');
+                                    if (!ok) {
+                                        e.preventDefault();
+                                        return;
+                                    }
+                                }
+                                setSidebarOpen(false);
+                            }}
                             className={({ isActive }) => `
                 flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium
                 transition-all duration-200
@@ -301,6 +366,9 @@ export default function AdminLayout() {
                                     {pendingCount}
                                 </span>
                             )}
+                            {isStaffLockActive && OWNER_RESTRICTED_PATHS.includes(item.to) && (
+                                <Lock className="w-3.5 h-3.5 ml-auto text-slate-400 shrink-0" />
+                            )}
                         </NavLink>
                     ))}
                 </nav>
@@ -311,6 +379,16 @@ export default function AdminLayout() {
                         <p className="text-white text-xs font-semibold truncate" title={user?.email}>{user?.email}</p>
                         <p className="text-slate-400 text-[10px]">Administrator</p>
                     </div>
+                    {storeData?.staffModeEnabled && storeData?.ownerPin && ownerUnlocked && (
+                        <button
+                            type="button"
+                            onClick={handleRelockStaffMode}
+                            className="flex items-center gap-2 w-full px-3 py-2 mb-2 rounded-xl text-xs font-semibold text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 transition-colors cursor-pointer"
+                        >
+                            <Lock className="w-3.5 h-3.5 shrink-0" />
+                            <span>Kunci Mode Staf</span>
+                        </button>
+                    )}
                     <button
                         onClick={handleLogout}
                         className="flex items-center gap-2.5 w-full px-3 py-2 rounded-xl text-xs font-semibold
@@ -377,9 +455,46 @@ export default function AdminLayout() {
                             </button>
                         </div>
                     )}
-                    <Outlet />
+                    {isCurrentRouteRestricted ? (
+                        <div className="min-h-[65vh] flex items-center justify-center p-4">
+                            <div className="max-w-sm w-full bg-white border border-border rounded-2xl p-6 shadow-sm text-center space-y-4">
+                                <div className="w-12 h-12 rounded-2xl bg-slate-100 text-secondary flex items-center justify-center mx-auto">
+                                    <Lock className="w-6 h-6" />
+                                </div>
+                                <div>
+                                    <h3 className="text-base font-bold text-secondary">Halaman Khusus Owner</h3>
+                                    <p className="text-xs text-slate-500 mt-1">
+                                        Masukkan PIN Owner untuk membuka {pageNameMap[location.pathname] || 'halaman ini'}.
+                                    </p>
+                                </div>
+                                <form onSubmit={handleUnlockOwnerPin} className="space-y-3">
+                                    <input
+                                        type="password"
+                                        inputMode="numeric"
+                                        maxLength={6}
+                                        value={pinInput}
+                                        onChange={(e) => setPinInput(e.target.value.replace(/[^0-9]/g, ''))}
+                                        placeholder="••••••"
+                                        autoFocus
+                                        required
+                                        className="w-full px-4 py-2.5 rounded-xl border border-border text-center text-lg font-mono tracking-[0.4em] outline-none focus:border-primary"
+                                    />
+                                    <button
+                                        type="submit"
+                                        className="w-full py-2.5 rounded-xl bg-secondary hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                                    >
+                                        <Unlock className="w-3.5 h-3.5" />
+                                        <span>Buka Akses Owner</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    ) : (
+                        <Outlet />
+                    )}
                 </div>
             </main>
+            <PwaInstallPrompt />
         </div>
     );
 }

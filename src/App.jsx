@@ -29,6 +29,7 @@ const ReportPage = lazy(() => import('./pages/admin/ReportPage'));
 const SettingsPage = lazy(() => import('./pages/admin/SettingsPage'));
 const SubscriptionPage = lazy(() => import('./pages/admin/SubscriptionPage'));
 const LandingPage = lazy(() => import('./pages/LandingPage'));
+const LegalPage = lazy(() => import('./pages/LegalPage'));
 
 // Master Superadmin Portal (Lazy-loaded)
 const MasterRoute = lazy(() => import('./components/layout/MasterRoute'));
@@ -89,8 +90,10 @@ function AppRoutes() {
         }
       />
 
-      {/* Landing Page */}
+      {/* Landing Page & Legal */}
       <Route path="/" element={<LandingPage />} />
+      <Route path="/privacy" element={<LegalPage type="privacy" />} />
+      <Route path="/terms" element={<LegalPage type="terms" />} />
       <Route path="*" element={
         <div className="min-h-screen flex items-center justify-center bg-slate-50">
           <div className="text-center">
