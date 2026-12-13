@@ -31,7 +31,7 @@ import { getSubscriptionDetails } from '../../services/subscriptionService';
 import { subscribeToPlatformSettings, DEFAULT_PLATFORM_SETTINGS } from '../../services/platformService';
 import { PlatformAnnouncementOverlay } from '../ui/PlatformBroadcastOverlay';
 import PwaInstallPrompt from '../ui/PwaInstallPrompt';
-import { isPushSupported, registerAdminFcmToken, triggerStorePushNotification } from '../../services/fcmService';
+import { isPushSupported, registerAdminFcmToken, subscribeForegroundFcm, triggerStorePushNotification } from '../../services/fcmService';
 
 const navItems = [
     { to: '/admin', icon: LayoutDashboard, label: 'Dashboard', end: true },
@@ -88,9 +88,41 @@ export default function AdminLayout() {
 
     // Auto-sync FCM token silently if permission already granted
     useEffect(() => {
-        if (!storeId || !isPushSupported() || Notification.permission !== 'granted') return;
+        if (!storeId || !isPushSupported() || Notification.permission !== 'granted') return undefined;
         registerAdminFcmToken(storeId, false).catch(() => {});
-    }, [storeId]);
+
+        let cleanup = () => {};
+        subscribeForegroundFcm(async (payload) => {
+            const title = payload?.notification?.title || 'e makan';
+            const body = payload?.notification?.body || 'Ada pembaruan baru.';
+            const targetUrl = payload?.data?.url || '/admin/orders';
+            const tag = payload?.data?.tag || `emakan-${Date.now()}`;
+
+            playNotificationSound();
+            toast(`${title}\n${body}`, { duration: 4500 });
+
+            try {
+                const reg = await navigator.serviceWorker.getRegistration('/firebase-cloud-messaging-push-scope');
+                if (reg?.showNotification) {
+                    await reg.showNotification(title, {
+                        body,
+                        icon: '/icon-192.png',
+                        badge: '/icon-192.png',
+                        tag,
+                        renotify: true,
+                        vibrate: [200, 100, 200],
+                        data: { url: targetUrl },
+                    });
+                }
+            } catch {
+                // non-blocking
+            }
+        }).then((unsub) => {
+            cleanup = unsub;
+        });
+
+        return () => cleanup();
+    }, [storeId, pushStatus]);
 
     const handleEnablePush = async () => {
         if (!storeId || enablingPush) return;

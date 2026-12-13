@@ -74,6 +74,30 @@ export async function registerAdminFcmToken(storeId, requestPermissionIfDefault 
     return token;
 }
 
+export async function subscribeForegroundFcm(onPayload) {
+    if (!isPushSupported() || Notification.permission !== 'granted') {
+        return () => {};
+    }
+    let active = true;
+    let unsubscribe = () => {};
+    try {
+        const messaging = await getFirebaseMessagingInstance();
+        const { onMessage } = await import('firebase/messaging');
+        if (!active) return () => {};
+        unsubscribe = onMessage(messaging, (payload) => {
+            if (typeof onPayload === 'function') {
+                onPayload(payload);
+            }
+        });
+    } catch {
+        // non-blocking
+    }
+    return () => {
+        active = false;
+        unsubscribe();
+    };
+}
+
 export async function triggerStorePushNotification({ storeId, title, body, url = '/admin/orders' }) {
     try {
         const res = await fetch('/api/fcm/send', {

@@ -95,6 +95,7 @@ export async function sendStoreFcmPush({ storeId, tokens: explicitTokens, title,
     const accessToken = await getGoogleAccessToken(clientEmail, privateKey);
     const deadTokens = [];
     let sentCount = 0;
+    const pushTag = `emakan-${Date.now()}`;
 
     await Promise.all(
         tokens.map(async (token) => {
@@ -122,6 +123,9 @@ export async function sendStoreFcmPush({ storeId, tokens: explicitTokens, title,
                                     notification: {
                                         icon: '/icon-192.png',
                                         badge: '/icon-192.png',
+                                        tag: pushTag,
+                                        renotify: true,
+                                        vibrate: [200, 100, 200],
                                     },
                                     fcm_options: {
                                         link: url,
@@ -130,6 +134,7 @@ export async function sendStoreFcmPush({ storeId, tokens: explicitTokens, title,
                                 data: {
                                     url: String(url),
                                     storeId: String(storeId || ''),
+                                    tag: pushTag,
                                 },
                             },
                         }),

@@ -22,6 +22,8 @@ messaging.onBackgroundMessage((payload) => {
         body,
         icon: '/icon-192.png',
         badge: '/icon-192.png',
+        tag: payload?.data?.tag || `emakan-${Date.now()}`,
+        renotify: true,
         vibrate: [200, 100, 200],
         data: { url: targetUrl },
     });
