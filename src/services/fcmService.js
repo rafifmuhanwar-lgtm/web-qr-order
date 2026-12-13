@@ -103,6 +103,7 @@ export async function triggerStorePushNotification({ storeId, title, body, url =
         const res = await fetch('/api/fcm/send', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            keepalive: true,
             body: JSON.stringify({ storeId, title, body, url }),
         });
         return await res.json();

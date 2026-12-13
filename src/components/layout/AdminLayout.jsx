@@ -102,7 +102,10 @@ export default function AdminLayout() {
             toast(`${title}\n${body}`, { duration: 4500 });
 
             try {
-                const reg = await navigator.serviceWorker.getRegistration('/firebase-cloud-messaging-push-scope');
+                const regs = await navigator.serviceWorker.getRegistrations();
+                const reg =
+                    regs.find((r) => r.active?.scriptURL?.includes('firebase-messaging-sw.js')) ||
+                    (await navigator.serviceWorker.ready);
                 if (reg?.showNotification) {
                     await reg.showNotification(title, {
                         body,
@@ -132,13 +135,17 @@ export default function AdminLayout() {
             const token = await registerAdminFcmToken(storeId, true);
             setPushStatus(Notification.permission);
             if (token) {
-                toast.success('Notifikasi Push FCM Aktif di perangkat ini!', { id: toastId });
-                triggerStorePushNotification({
+                const pushRes = await triggerStorePushNotification({
                     storeId,
                     title: '🔔 Notifikasi Push e makan Aktif!',
                     body: 'Perangkat ini siap menerima notifikasi pesanan masuk meski aplikasi ditutup.',
                     url: '/admin/orders',
                 });
+                if (pushRes?.sent > 0) {
+                    toast.success(`Notif Push terkirim ke ${pushRes.sent} perangkat!`, { id: toastId });
+                } else {
+                    toast.error(pushRes?.reason || pushRes?.error || 'Token tersimpan, tapi push gagal terkirim', { id: toastId });
+                }
             } else {
                 toast.error('Gagal mendapatkan token perangkat', { id: toastId });
             }
