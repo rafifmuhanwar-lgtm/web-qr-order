@@ -115,9 +115,13 @@ export async function sendStoreFcmPush({ storeId, tokens: explicitTokens, title,
                                     body: String(body || 'Ada pembaruan pesanan baru'),
                                 },
                                 webpush: {
+                                    headers: {
+                                        Urgency: 'high',
+                                        TTL: '86400',
+                                    },
                                     notification: {
-                                        icon: '/logo.png',
-                                        badge: '/logo.png',
+                                        icon: '/icon-192.png',
+                                        badge: '/icon-192.png',
                                     },
                                     fcm_options: {
                                         link: url,
