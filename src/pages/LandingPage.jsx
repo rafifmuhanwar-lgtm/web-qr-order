@@ -25,7 +25,12 @@ import {
     Smartphone,
     CheckCircle2,
     ArrowRight,
-    BarChart3
+    BarChart3,
+    Calculator,
+    Layers,
+    Tag,
+    Check,
+    Wallet,
 } from 'lucide-react';
 
 const CURRENT_YEAR = new Date().getFullYear();
@@ -70,8 +75,16 @@ export default function LandingPage() {
             a: 'Ya, tersedia fitur Live Chat real-time di halaman status pesanan pelanggan dan modal detail pesanan kasir, lengkap dengan template pesan cepat dan shortcut WhatsApp.'
         },
         {
-            q: 'Metode pembayaran apa saja yang disediakan?',
-            a: 'Sistem mendukung 100% pembayaran instan via QRIS Dinamis (GoPay, OVO, Dana, ShopeePay, serta seluruh m-Banking) dengan verifikasi lunas otomatis tanpa perlu antre di kasir.'
+            q: 'Bagaimana jika ada tamu datang langsung dan bayar tunai (cash) di kasir?',
+            a: 'Tersedia halaman khusus Kasir (POS) di dashboard admin. Kasir bisa input pesanan walk-in tanpa scan meja, memilih pembayaran Tunai (otomatis hitung kembalian) atau QRIS Dinamis, serta langsung mencetak struk thermal.'
+        },
+        {
+            q: 'Apakah mendukung varian menu, level pedas, topping, dan kode promo?',
+            a: 'Ya! Pemilik resto dapat menambahkan grup varian wajib atau opsional (seperti Level Pedas, Ukuran, Topping berbayar), Paket Bundling Hemat, badge Terlaris otomatis, serta kode voucher diskon (Rp atau %).'
+        },
+        {
+            q: 'Metode pembayaran apa saja yang disediakan & bagaimana pencairan dananya?',
+            a: 'Mendukung QRIS Dinamis otomatis (GoPay, OVO, DANA, ShopeePay, dan seluruh m-Banking) serta Tunai di kasir POS. Dana QRIS tercatat otomatis di Saldo Toko dan dapat ditarik ke rekening bank/e-wallet setelah masa settlement H+1 (24 jam).'
         },
         {
             q: 'Apakah struk belanja bisa dicetak ke printer kasir Bluetooth?',
@@ -98,6 +111,7 @@ export default function LandingPage() {
                     <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-neutral-600">
                         <a href="#fitur" className="hover:text-black transition-colors">Fitur Unggulan</a>
                         <a href="#cara-kerja" className="hover:text-black transition-colors">Cara Kerja</a>
+                        <a href="#harga" className="hover:text-black transition-colors">Harga</a>
                         <a href="#demo" className="hover:text-black transition-colors">Simulasi Live</a>
                         <a href="#faq" className="hover:text-black transition-colors">FAQ</a>
                     </nav>
@@ -150,6 +164,13 @@ export default function LandingPage() {
                             Cara Kerja
                         </a>
                         <a 
+                            href="#harga" 
+                            onClick={() => setMobileMenuOpen(false)}
+                            className="block text-sm font-medium text-neutral-600 py-1"
+                        >
+                            Harga
+                        </a>
+                        <a 
                             href="#demo" 
                             onClick={() => setMobileMenuOpen(false)}
                             className="block text-sm font-medium text-neutral-600 py-1"
@@ -190,7 +211,7 @@ export default function LandingPage() {
 
                 {/* Subtitle */}
                 <p className="text-neutral-600 text-sm sm:text-base max-w-2xl mx-auto mb-8 leading-relaxed">
-                    Solusi lengkap resto, kafe & warkop modern. Dukung pesanan makan di tempat via scan QR meja dan pesanan antar dari rumah dengan titik peta GPS, kalkulasi ongkir otomatis, chat kurir, hingga cetak struk kasir otomatis.
+                    Solusi lengkap resto, kafe &amp; warkop modern. Gabungkan Kasir POS (Tunai &amp; QRIS), QR Meja Dine-In, dan Pesan Antar GPS dengan kalkulasi ongkir otomatis, varian topping, voucher promo, hingga cetak struk thermal.
                 </p>
 
                 {/* Main Action Box */}
@@ -213,20 +234,20 @@ export default function LandingPage() {
                 {/* Highlights Strip */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl mx-auto text-left pt-2 pb-6">
                     <div className="p-3 bg-white rounded-xl border border-neutral-200/70 shadow-xs flex items-center gap-2.5">
-                        <MapPin className="w-4 h-4 text-orange-500 shrink-0" />
-                        <span className="text-xs font-semibold text-neutral-800">Peta GPS & Ongkir</span>
+                        <Calculator className="w-4 h-4 text-orange-500 shrink-0" />
+                        <span className="text-xs font-semibold text-neutral-800">Kasir POS &amp; QRIS</span>
                     </div>
                     <div className="p-3 bg-white rounded-xl border border-neutral-200/70 shadow-xs flex items-center gap-2.5">
-                        <Bike className="w-4 h-4 text-emerald-500 shrink-0" />
-                        <span className="text-xs font-semibold text-neutral-800">4-Tahap Live Status</span>
+                        <MapPin className="w-4 h-4 text-emerald-500 shrink-0" />
+                        <span className="text-xs font-semibold text-neutral-800">Peta GPS &amp; Ongkir</span>
                     </div>
                     <div className="p-3 bg-white rounded-xl border border-neutral-200/70 shadow-xs flex items-center gap-2.5">
-                        <MessageSquare className="w-4 h-4 text-blue-500 shrink-0" />
-                        <span className="text-xs font-semibold text-neutral-800">Chat Kurir & Resto</span>
+                        <Layers className="w-4 h-4 text-blue-500 shrink-0" />
+                        <span className="text-xs font-semibold text-neutral-800">Varian &amp; Voucher</span>
                     </div>
                     <div className="p-3 bg-white rounded-xl border border-neutral-200/70 shadow-xs flex items-center gap-2.5">
                         <Receipt className="w-4 h-4 text-amber-500 shrink-0" />
-                        <span className="text-xs font-semibold text-neutral-800">Cetak Struk Kasir</span>
+                        <span className="text-xs font-semibold text-neutral-800">Mode Dapur &amp; Struk</span>
                     </div>
                 </div>
 
@@ -416,114 +437,162 @@ export default function LandingPage() {
 
             </section>
 
-            {/* Fitur Utama Grid (6 Cards Lengkap) */}
+            {/* Fitur Utama Grid (9 Cards Lengkap) */}
             <section id="fitur" className="py-16 px-4 sm:px-6 max-w-5xl mx-auto border-t border-neutral-200/60">
                 <div className="text-center max-w-md mx-auto mb-12">
                     <span className="text-xs font-mono uppercase tracking-wider text-orange-600 font-bold">
                         Fitur Unggulan
                     </span>
                     <h2 className="text-2xl sm:text-3xl font-extrabold text-[#171717] mt-1.5">
-                        Lengkap untuk Dine-In & Delivery
+                        Lengkap untuk Kasir, Dine-In &amp; Delivery
                     </h2>
                     <p className="text-xs text-neutral-500 mt-2">
-                        Dirancang khusus untuk operasional resto, kafe, dan warkop tanpa ribet
+                        Dirancang khusus untuk operasional resto, kafe, dan warkop modern tanpa ribet
                     </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                    {/* Feature 1 */}
+                    {/* Feature 1: Kasir POS */}
                     <div className="p-5 bg-white rounded-2xl border border-neutral-200/80 shadow-xs hover:border-orange-300 transition-colors flex flex-col justify-between">
                         <div>
                             <div className="w-10 h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center mb-4">
-                                <MapPin className="w-5 h-5" />
+                                <Calculator className="w-5 h-5" />
                             </div>
-                            <h4 className="font-bold text-sm text-[#171717] mb-1.5">Peta GPS & Ongkir Otomatis</h4>
+                            <h3 className="font-bold text-sm text-[#171717] mb-1.5">Kasir POS Walk-In (Tunai &amp; QRIS)</h3>
                             <p className="text-xs text-neutral-500 leading-relaxed">
-                                Peta GPS. Hitung jarak km presisi dengan batas jarak gratis ongkir yang bisa disetel di dashboard.
+                                Input pesanan tamu langsung di meja kasir tanpa scan QR meja. Mendukung kalkulator uang tunai + kembalian maupun QRIS Dinamis.
                             </p>
                         </div>
-                        <span className="mt-4 text-[11px] font-bold text-orange-600 flex items-center gap-1">
-                            Radius Gratis Ongkir Fleksibel
+                        <span className="mt-4 text-[11px] font-bold text-orange-600">
+                            Fleksibel untuk Kasir &amp; Walk-In
                         </span>
                     </div>
 
-                    {/* Feature 2 */}
-                    <div className="p-5 bg-white rounded-2xl border border-neutral-200/80 shadow-xs hover:border-orange-300 transition-colors flex flex-col justify-between">
-                        <div>
-                            <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-4">
-                                <Bike className="w-5 h-5" />
-                            </div>
-                            <h4 className="font-bold text-sm text-[#171717] mb-1.5">Pelacakan Status 4-Tahap</h4>
-                            <p className="text-xs text-neutral-500 leading-relaxed">
-                                Pelanggan dapat memantau status secara langsung: Pesanan Masuk, Dimasak Dapur, Diantar Kurir, hingga Pesanan Selesai.
-                            </p>
-                        </div>
-                        <span className="mt-4 text-[11px] font-bold text-emerald-600 flex items-center gap-1">
-                            Live Progress Bar Realtime
-                        </span>
-                    </div>
-
-                    {/* Feature 3 */}
-                    <div className="p-5 bg-white rounded-2xl border border-neutral-200/80 shadow-xs hover:border-orange-300 transition-colors flex flex-col justify-between">
-                        <div>
-                            <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center mb-4">
-                                <MessageSquare className="w-5 h-5" />
-                            </div>
-                            <h4 className="font-bold text-sm text-[#171717] mb-1.5">Chat Pelanggan dengan Resto</h4>
-                            <p className="text-xs text-neutral-500 leading-relaxed">
-                                Komunikasi dua arah langsung di dalam aplikasi antara pelanggan dengan pihak resto tanpa perlu saling simpan nomor HP.
-                            </p>
-                        </div>
-                        <span className="mt-4 text-[11px] font-bold text-blue-600 flex items-center gap-1">
-                            Tanpa harus menggunakan WhatsApp
-                        </span>
-                    </div>
-
-                    {/* Feature 4 */}
+                    {/* Feature 2: QR Meja */}
                     <div className="p-5 bg-white rounded-2xl border border-neutral-200/80 shadow-xs hover:border-orange-300 transition-colors flex flex-col justify-between">
                         <div>
                             <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center mb-4">
                                 <QrCode className="w-5 h-5" />
                             </div>
-                            <h4 className="font-bold text-sm text-[#171717] mb-1.5">QR Meja Mandiri (Dine-In)</h4>
+                            <h3 className="font-bold text-sm text-[#171717] mb-1.5">QR Meja Mandiri (Dine-In)</h3>
                             <p className="text-xs text-neutral-500 leading-relaxed">
-                                Generate QR meja unik untuk masing-masing meja makan. Pelanggan cukup scan dengan kamera HP untuk memilih menu dan pesan.
+                                Generate QR unik per meja makan atau lantai. Pelanggan cukup scan lewat kamera HP untuk melihat menu dan langsung pesan.
                             </p>
                         </div>
-                        <span className="mt-4 text-[11px] font-bold text-purple-600 flex items-center gap-1">
-                       Tidak Perlu Download APK apapun
+                        <span className="mt-4 text-[11px] font-bold text-purple-600">
+                            Tanpa Perlu Download Aplikasi
                         </span>
                     </div>
 
-                    {/* Feature 5 */}
+                    {/* Feature 3: Peta GPS */}
+                    <div className="p-5 bg-white rounded-2xl border border-neutral-200/80 shadow-xs hover:border-orange-300 transition-colors flex flex-col justify-between">
+                        <div>
+                            <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-4">
+                                <MapPin className="w-5 h-5" />
+                            </div>
+                            <h3 className="font-bold text-sm text-[#171717] mb-1.5">Peta GPS &amp; Ongkir Otomatis</h3>
+                            <p className="text-xs text-neutral-500 leading-relaxed">
+                                Pelanggan cukup pilih titik antar di peta GPS. Sistem menghitung jarak km presisi, gratis ongkir, dan rute kurir Google Maps.
+                            </p>
+                        </div>
+                        <span className="mt-4 text-[11px] font-bold text-emerald-600">
+                            Radius Gratis Ongkir Fleksibel
+                        </span>
+                    </div>
+
+                    {/* Feature 4: Varian & Bundling */}
+                    <div className="p-5 bg-white rounded-2xl border border-neutral-200/80 shadow-xs hover:border-orange-300 transition-colors flex flex-col justify-between">
+                        <div>
+                            <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center mb-4">
+                                <Layers className="w-5 h-5" />
+                            </div>
+                            <h3 className="font-bold text-sm text-[#171717] mb-1.5">Varian, Topping &amp; Paket Hemat</h3>
+                            <p className="text-xs text-neutral-500 leading-relaxed">
+                                Atur pilihan level pedas, ukuran, topping berbayar, paket bundling kombo, badge menu Terlaris otomatis, serta toggle stok habis 1-klik.
+                            </p>
+                        </div>
+                        <span className="mt-4 text-[11px] font-bold text-blue-600">
+                            Harga Terhitung Otomatis
+                        </span>
+                    </div>
+
+                    {/* Feature 5: Voucher */}
+                    <div className="p-5 bg-white rounded-2xl border border-neutral-200/80 shadow-xs hover:border-orange-300 transition-colors flex flex-col justify-between">
+                        <div>
+                            <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center mb-4">
+                                <Tag className="w-5 h-5" />
+                            </div>
+                            <h3 className="font-bold text-sm text-[#171717] mb-1.5">Voucher &amp; Kode Promo Resto</h3>
+                            <p className="text-xs text-neutral-500 leading-relaxed">
+                                Buat kode diskon sendiri (potongan nominal Rp atau persen %) dengan syarat minimal belanja untuk menarik pelanggan pesan ulang.
+                            </p>
+                        </div>
+                        <span className="mt-4 text-[11px] font-bold text-rose-600">
+                            Kelola Promo dari Dashboard
+                        </span>
+                    </div>
+
+                    {/* Feature 6: QRIS Otomatis & Escrow */}
+                    <div className="p-5 bg-white rounded-2xl border border-neutral-200/80 shadow-xs hover:border-orange-300 transition-colors flex flex-col justify-between">
+                        <div>
+                            <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center mb-4">
+                                <Wallet className="w-5 h-5" />
+                            </div>
+                            <h3 className="font-bold text-sm text-[#171717] mb-1.5">QRIS Dinamis &amp; Pencairan Saldo</h3>
+                            <p className="text-xs text-neutral-500 leading-relaxed">
+                                Nominal terkunci otomatis di QRIS dan terverifikasi real-time tanpa cek mutasi manual. Dana aman di saldo toko dengan jadwal cair H+1.
+                            </p>
+                        </div>
+                        <span className="mt-4 text-[11px] font-bold text-emerald-700">
+                            Dukung Semua e-Wallet &amp; m-Banking
+                        </span>
+                    </div>
+
+                    {/* Feature 7: Chat & Status 4-Tahap */}
+                    <div className="p-5 bg-white rounded-2xl border border-neutral-200/80 shadow-xs hover:border-orange-300 transition-colors flex flex-col justify-between">
+                        <div>
+                            <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center mb-4">
+                                <MessageSquare className="w-5 h-5" />
+                            </div>
+                            <h3 className="font-bold text-sm text-[#171717] mb-1.5">Live Status 4-Tahap &amp; Chat Resto</h3>
+                            <p className="text-xs text-neutral-500 leading-relaxed">
+                                Pelanggan pantau status pesanan real-time (Masuk, Dimasak, Diantar, Selesai) dan chat langsung dengan resto tanpa simpan nomor WA.
+                            </p>
+                        </div>
+                        <span className="mt-4 text-[11px] font-bold text-sky-600">
+                            Komunikasi Real-time Dalam Web
+                        </span>
+                    </div>
+
+                    {/* Feature 8: Mode Dapur & Struk */}
                     <div className="p-5 bg-white rounded-2xl border border-neutral-200/80 shadow-xs hover:border-orange-300 transition-colors flex flex-col justify-between">
                         <div>
                             <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center mb-4">
                                 <Receipt className="w-5 h-5" />
                             </div>
-                            <h4 className="font-bold text-sm text-[#171717] mb-1.5">Cetak Struk Kasir Bluetooth</h4>
+                            <h3 className="font-bold text-sm text-[#171717] mb-1.5">Mode Dapur, Alarm &amp; Cetak Struk</h3>
                             <p className="text-xs text-neutral-500 leading-relaxed">
-                                Cetak nota dan struk belanja rapi beresolusi tinggi langsung ke printer thermal Bluetooth atau unduh langsung oleh pelanggan.
+                                Tersedia alarm pengingat pesanan baru, tampilan layar besar Mode Dapur, dan generator struk thermal Bluetooth beresolusi tajam.
                             </p>
                         </div>
-                        <span className="mt-4 text-[11px] font-bold text-amber-700 flex items-center gap-1">
-                            Format Rapi Siap Cetak
+                        <span className="mt-4 text-[11px] font-bold text-amber-700">
+                            Anti Pesanan Terlewat Saat Ramai
                         </span>
                     </div>
 
-                    {/* Feature 6 */}
+                    {/* Feature 9: Laporan */}
                     <div className="p-5 bg-white rounded-2xl border border-neutral-200/80 shadow-xs hover:border-orange-300 transition-colors flex flex-col justify-between">
                         <div>
-                            <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center mb-4">
+                            <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center mb-4">
                                 <BarChart3 className="w-5 h-5" />
                             </div>
-                            <h4 className="font-bold text-sm text-[#171717] mb-1.5">Laporan Omset & Menu</h4>
+                            <h3 className="font-bold text-sm text-[#171717] mb-1.5">Laporan Omset QRIS &amp; Tunai</h3>
                             <p className="text-xs text-neutral-500 leading-relaxed">
-                                Pantau grafik omset harian, jumlah transaksi sukses, dan kelola foto menu makanan/minuman serta kategori dalam satu dashboard.
+                                Pantau omset harian terpisah antara QRIS dan Tunai, rekap menu terlaris, riwayat kalender penjualan, serta export laporan ke CSV.
                             </p>
                         </div>
-                        <span className="mt-4 text-[11px] font-bold text-purple-700 flex items-center gap-1">
-                            Laporan Keuangan Rapi dan jelas
+                        <span className="mt-4 text-[11px] font-bold text-indigo-700">
+                            Pembukuan Rapi &amp; Siap Rekap
                         </span>
                     </div>
                 </div>
@@ -569,6 +638,111 @@ export default function LandingPage() {
                         <p className="text-xs text-neutral-500 leading-relaxed">
                             Kasir menerima pesanan realtime, dapur memasak hidangan, dan kurir langsung klik rute Google Maps untuk mengantar tepat waktu.
                         </p>
+                    </div>
+                </div>
+            </section>
+
+            {/* Section Harga & Uji Coba Gratis */}
+            <section id="harga" className="py-16 px-4 sm:px-6 max-w-4xl mx-auto border-t border-neutral-200/60">
+                <div className="text-center max-w-lg mx-auto mb-10">
+                    <span className="text-xs font-mono uppercase tracking-wider text-orange-600 font-bold">
+                        Harga Transparan
+                    </span>
+                    <h2 className="text-2xl sm:text-3xl font-extrabold text-[#171717] mt-1.5">
+                        Mulai Gratis, Tanpa Potongan Komisi
+                    </h2>
+                    <p className="text-xs text-neutral-500 mt-2">
+                        Coba seluruh fitur lebih dulu sebelum berlangganan. Biaya flat per bulan tanpa potongan persentase per porsi.
+                    </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {/* Card 1: Free Trial */}
+                    <div className="bg-white rounded-3xl border border-neutral-200 p-6 sm:p-7 shadow-xs flex flex-col justify-between">
+                        <div>
+                            <span className="inline-block px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold mb-4">
+                                Uji Coba Penuh
+                            </span>
+                            <h3 className="text-xl font-extrabold text-[#171717]">
+                                Gratis {platformSettings.defaultTrialDays || 14} Hari
+                            </h3>
+                            <p className="text-3xl font-black text-[#171717] mt-2">
+                                Rp 0
+                                <span className="text-xs font-medium text-neutral-500"> / {platformSettings.defaultTrialDays || 14} hari pertama</span>
+                            </p>
+                            <p className="text-xs text-neutral-500 mt-2 leading-relaxed">
+                                Langsung aktif setelah daftar dengan akun Google. Uji coba semua fitur di warung Anda tanpa kartu kredit.
+                            </p>
+
+                            <ul className="mt-5 space-y-2.5 text-xs text-neutral-700">
+                                <li className="flex items-center gap-2">
+                                    <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                                    <span>Kasir POS Walk-In (Tunai &amp; QRIS)</span>
+                                </li>
+                                <li className="flex items-center gap-2">
+                                    <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                                    <span>QR Meja Dine-In &amp; Link Delivery GPS</span>
+                                </li>
+                                <li className="flex items-center gap-2">
+                                    <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                                    <span>Varian Menu, Bundling &amp; Voucher Promo</span>
+                                </li>
+                                <li className="flex items-center gap-2">
+                                    <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                                    <span>Cetak Struk Thermal &amp; Laporan Omset</span>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <button
+                            onClick={() => navigate(isAuthenticated ? '/admin' : '/admin/login')}
+                            className="mt-6 w-full py-3 rounded-xl border border-neutral-300 hover:border-neutral-900 bg-white text-neutral-900 text-xs font-bold transition-colors cursor-pointer"
+                        >
+                            {isAuthenticated ? 'Buka Dashboard Toko' : 'Coba Gratis Sekarang'}
+                        </button>
+                    </div>
+
+                    {/* Card 2: Paket Pro */}
+                    <div className="bg-[#171717] text-white rounded-3xl p-6 sm:p-7 shadow-lg flex flex-col justify-between">
+                        <div>
+                            <span className="inline-block px-3 py-1 rounded-full bg-orange-500/20 text-orange-300 border border-orange-500/30 text-[11px] font-bold mb-4">
+                                Paket Resto Pro
+                            </span>
+                            <h3 className="text-xl font-extrabold">Tarif Flat Tanpa Komisi</h3>
+                            <p className="text-3xl font-black mt-2">
+                                Rp 150.000
+                                <span className="text-xs font-normal text-neutral-400"> / bulan</span>
+                            </p>
+                            <p className="text-xs text-orange-300 font-semibold mt-1">
+                                Hemat mulai Rp 140.000/bln untuk langganan tahunan
+                            </p>
+
+                            <ul className="mt-5 space-y-2.5 text-xs text-neutral-200">
+                                <li className="flex items-center gap-2">
+                                    <Check className="w-4 h-4 text-orange-400 shrink-0" />
+                                    <span>0% komisi per transaksi (omset 100% milik resto)</span>
+                                </li>
+                                <li className="flex items-center gap-2">
+                                    <Check className="w-4 h-4 text-orange-400 shrink-0" />
+                                    <span>Pembayaran QRIS Dinamis otomatis + Settlement H+1</span>
+                                </li>
+                                <li className="flex items-center gap-2">
+                                    <Check className="w-4 h-4 text-orange-400 shrink-0" />
+                                    <span>Menu, meja, &amp; kategori tanpa batas jumlah</span>
+                                </li>
+                                <li className="flex items-center gap-2">
+                                    <Check className="w-4 h-4 text-orange-400 shrink-0" />
+                                    <span>Mode Dapur, Alarm Pesanan, &amp; Live Chat Pelanggan</span>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <button
+                            onClick={() => navigate(isAuthenticated ? '/admin/subscription' : '/admin/login')}
+                            className="mt-6 w-full py-3 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold transition-colors cursor-pointer shadow-md"
+                        >
+                            {isAuthenticated ? 'Kelola Langganan' : 'Daftar & Mulai Trial'}
+                        </button>
                     </div>
                 </div>
             </section>

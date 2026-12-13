@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /master-portal
+Disallow: /api/
+
+Sitemap: https://emakan.biz.id/sitemap.xml
