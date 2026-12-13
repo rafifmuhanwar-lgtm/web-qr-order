@@ -31,6 +31,7 @@ import { getSubscriptionDetails } from '../../services/subscriptionService';
 import { subscribeToPlatformSettings, DEFAULT_PLATFORM_SETTINGS } from '../../services/platformService';
 import { PlatformAnnouncementOverlay } from '../ui/PlatformBroadcastOverlay';
 import PwaInstallPrompt from '../ui/PwaInstallPrompt';
+import { isPushSupported, registerAdminFcmToken, triggerStorePushNotification } from '../../services/fcmService';
 
 const navItems = [
     { to: '/admin', icon: LayoutDashboard, label: 'Dashboard', end: true },
@@ -75,11 +76,47 @@ export default function AdminLayout() {
     const [platformSettings, setPlatformSettings] = useState(DEFAULT_PLATFORM_SETTINGS);
     const [pinInput, setPinInput] = useState('');
     const [unlockNonce, setUnlockNonce] = useState(0);
+    const [pushStatus, setPushStatus] = useState(() =>
+        typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
+    );
+    const [enablingPush, setEnablingPush] = useState(false);
 
     useEffect(() => {
         return subscribeToPlatformSettings(setPlatformSettings);
     }, []);
     const { user, userData, storeData, storeId } = useAuth();
+
+    // Auto-sync FCM token silently if permission already granted
+    useEffect(() => {
+        if (!storeId || !isPushSupported() || Notification.permission !== 'granted') return;
+        registerAdminFcmToken(storeId, false).catch(() => {});
+    }, [storeId]);
+
+    const handleEnablePush = async () => {
+        if (!storeId || enablingPush) return;
+        setEnablingPush(true);
+        const toastId = toast.loading('Mengaktifkan Notifikasi Push...');
+        try {
+            const token = await registerAdminFcmToken(storeId, true);
+            setPushStatus(Notification.permission);
+            if (token) {
+                toast.success('Notifikasi Push FCM Aktif di perangkat ini!', { id: toastId });
+                triggerStorePushNotification({
+                    storeId,
+                    title: '🔔 Notifikasi Push e makan Aktif!',
+                    body: 'Perangkat ini siap menerima notifikasi pesanan masuk meski aplikasi ditutup.',
+                    url: '/admin/orders',
+                });
+            } else {
+                toast.error('Gagal mendapatkan token perangkat', { id: toastId });
+            }
+        } catch (err) {
+            setPushStatus(Notification.permission);
+            toast.error(err?.message || 'Gagal mengaktifkan notifikasi', { id: toastId });
+        } finally {
+            setEnablingPush(false);
+        }
+    };
     const navigate = useNavigate();
     const location = useLocation();
     const storeName = storeData?.name || 'Admin Panel';
@@ -379,6 +416,27 @@ export default function AdminLayout() {
                         <p className="text-white text-xs font-semibold truncate" title={user?.email}>{user?.email}</p>
                         <p className="text-slate-400 text-[10px]">Administrator</p>
                     </div>
+                    {isPushSupported() && (
+                        <button
+                            type="button"
+                            onClick={handleEnablePush}
+                            disabled={enablingPush}
+                            className={`flex items-center gap-2 w-full px-3 py-2 mb-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                                pushStatus === 'granted'
+                                    ? 'text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-500/20'
+                                    : 'text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border-sky-500/20'
+                            }`}
+                        >
+                            <Bell className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                                {enablingPush
+                                    ? 'Mengaktifkan...'
+                                    : pushStatus === 'granted'
+                                    ? 'Notif Push Aktif (Test)'
+                                    : 'Aktifkan Notif Push'}
+                            </span>
+                        </button>
+                    )}
                     {storeData?.staffModeEnabled && storeData?.ownerPin && ownerUnlocked && (
                         <button
                             type="button"

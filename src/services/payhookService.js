@@ -1,5 +1,6 @@
 import { supabase } from '../config/supabase';
 import { notifyQrisVerifiedManual } from './telegramService';
+import { triggerStorePushNotification } from './fcmService';
 import {
     generateDynamicQris,
     MASTER_QRIS_STATIC,
@@ -148,6 +149,15 @@ export async function confirmPayhookPayment(orderId, amountPaid) {
         customerName: order.customerName,
         amount: amountPaid || order.totalPrice,
     });
+
+    if (order.storeId) {
+        triggerStorePushNotification({
+            storeId: order.storeId,
+            title: '🔔 Pesanan QRIS Lunas (Terverifikasi)',
+            body: `${order.customerName || 'Pelanggan'} • Rp ${Number(amountPaid || order.totalPrice || 0).toLocaleString('id-ID')}`,
+            url: '/admin/orders',
+        });
+    }
 
     return true;
 }

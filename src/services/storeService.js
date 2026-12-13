@@ -70,6 +70,7 @@ export const getStore = async (storeId) => {
         menuMeta: extra.menuMeta || {},
         vouchers: Array.isArray(extra.vouchers) ? extra.vouchers : [],
         shifts: Array.isArray(extra.shifts) ? extra.shifts : [],
+        fcmTokens: Array.isArray(extra.fcmTokens) ? extra.fcmTokens : [],
         ownerPin: extra.ownerPin || '',
         staffModeEnabled: Boolean(extra.staffModeEnabled),
         approvalStatus: extra.approvalStatus || 'approved',

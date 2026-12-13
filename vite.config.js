@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import webhookHandler from './api/payment/qris/webhook.js'
 import telegramNotifyHandler from './api/telegram/notify.js'
+import fcmSendHandler from './api/fcm/send.js'
 
 function apiWebhookPlugin() {
   return {
@@ -10,8 +11,12 @@ function apiWebhookPlugin() {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const url = req.url || ''
-        if (url.startsWith('/api/payment/qris/webhook') || url.startsWith('/api/telegram/notify')) {
-          const targetHandler = url.startsWith('/api/telegram/notify') ? telegramNotifyHandler : webhookHandler
+        if (url.startsWith('/api/payment/qris/webhook') || url.startsWith('/api/telegram/notify') || url.startsWith('/api/fcm/send')) {
+          const targetHandler = url.startsWith('/api/telegram/notify')
+            ? telegramNotifyHandler
+            : url.startsWith('/api/fcm/send')
+            ? fcmSendHandler
+            : webhookHandler
           let body = ''
           req.on('data', (chunk) => {
             body += chunk

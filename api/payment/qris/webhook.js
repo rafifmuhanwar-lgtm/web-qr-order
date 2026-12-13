@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { sendStoreFcmPush } from '../../fcm/send.js';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://swzbcxyaaqcmlqwbagbz.supabase.co';
 const SUPABASE_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN3emJjeHlhYXFjbWxxd2JhZ2J6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA1MDkyODAsImV4cCI6MjEwNjA4NTI4MH0.hp_lz6JMmhLhWphmlqm3A3KYVrNzr_TbIMY5eSWdVdo';
@@ -228,6 +229,18 @@ export default async function handler(req, res) {
             } catch {
                 // non-blocking telegram error
             }
+        }
+
+        // 9. Kirim Push Notification FCM ke HP/Laptop Kasir Toko (jika terdaftar)
+        try {
+            await sendStoreFcmPush({
+                storeId: matchedOrder.storeId,
+                title: `🔔 Pesanan QRIS Lunas (${matchedOrder.tableNumber ? `Meja #${matchedOrder.tableNumber}` : matchedOrder.orderType === 'delivery' ? 'Delivery' : 'Take Away'})`,
+                body: `${matchedOrder.customerName || 'Pelanggan'} • Rp ${Number(amount).toLocaleString('id-ID')}`,
+                url: '/admin/orders',
+            });
+        } catch {
+            // non-blocking FCM error
         }
 
         return res.status(200).json({
