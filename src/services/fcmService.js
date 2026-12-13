@@ -50,7 +50,9 @@ export async function registerAdminFcmToken(storeId, requestPermissionIfDefault 
         return null;
     }
 
-    const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+    const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', {
+        scope: '/firebase-cloud-messaging-push-scope',
+    });
     const messaging = await getFirebaseMessagingInstance();
     const { getToken } = await import('firebase/messaging');
 
